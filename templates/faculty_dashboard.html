@@ -1,0 +1,801 @@
+{% extends "base.html" %}
+{% block title %}Faculty Dashboard - Smart Assignment System{% endblock %}
+
+{% block body %}
+<main class="container" style="padding: 26px 20px 60px;">
+  <!-- Header -->
+  <div class="card" style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <span class="badge badge-teal">FACULTY PORTAL</span>
+      <h2 id="fac-welcome-title" style="margin: 6px 0 4px;">{% if user %}{{ user.name }} ({{ user.faculty_code }}){% else %}Faculty Dashboard{% endif %}</h2>
+      <div id="fac-welcome-meta" class="muted" style="font-size: 0.92rem;">
+        {% if user %}
+          {{ user.designation }} &bull; <strong>Department:</strong> {{ user.department }}
+        {% else %}
+          Loading faculty profile...
+        {% endif %}
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="openCreateModal()">+ Create Assignment</button>
+      <a id="btn-overview-excel" href="/api/faculty/reports/overview?format=excel" class="btn btn-accent">Export Excel (.xlsx)</a>
+      <a id="btn-overview-pdf" href="/api/faculty/reports/overview?format=pdf" class="btn btn-outline">Export PDF (.pdf)</a>
+      <button class="btn btn-outline" onclick="loadDashboard()">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Students</div>
+      <div class="kpi-value" id="kpi-students">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Assignments Posted</div>
+      <div class="kpi-value" id="kpi-posted">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Submitted (Verified)</div>
+      <div class="kpi-value" style="color: var(--success);" id="kpi-submitted">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Pending Verification</div>
+      <div class="kpi-value" style="color: var(--warning);" id="kpi-pending">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Not Submitted</div>
+      <div class="kpi-value" style="color: var(--danger);" id="kpi-not-submitted">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Late / Missed</div>
+      <div class="kpi-value" style="color: var(--danger);" id="kpi-missed">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">AI Similarity Flags</div>
+      <div class="kpi-value" style="color: var(--danger);" id="kpi-flagged">0</div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('assignments', this)">Assignments &amp; Monitoring</button>
+    <button class="tab-btn" onclick="switchTab('similarity', this)">AI Handwriting Similarity Lab</button>
+    <button class="tab-btn" onclick="switchTab('students', this)">Registered Students</button>
+  </div>
+
+  <!-- Tab 1: Assignments -->
+  <section id="tab-assignments">
+    <div id="faculty-assignments-list" class="grid-2"></div>
+  </section>
+
+  <!-- Tab 2: AI Handwriting Similarity -->
+  <section id="tab-similarity" style="display:none;">
+    <div class="alert alert-warning">
+      <strong>Academic Verification Notice:</strong> The AI Handwriting Similarity Detection Module analyzes structural writing features
+      (letter shapes, stroke width, spacing, slant angle, and writing patterns) to assist faculty verification.
+      It does <strong>not</strong> independently establish student identity or prove academic misconduct. All flagged results must be reviewed and verified by faculty members.
+    </div>
+
+    <div class="card" style="margin-bottom: 18px;">
+      <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+        <div style="flex:1; min-width:240px;">
+          <label class="form-label">Select Assignment to Analyze</label>
+          <select id="sim-assignment-select" class="form-control"></select>
+        </div>
+        <div style="width:160px;">
+          <label class="form-label">Flag Threshold (%)</label>
+          <input type="number" id="sim-threshold" class="form-control" value="{{ flag_threshold }}" min="40" max="98" />
+        </div>
+        <button class="btn btn-primary" id="btn-run-ai" onclick="runHandwritingAnalysis()">
+          Run AI Similarity Analysis
+        </button>
+        <button class="btn btn-outline" onclick="loadSimilarityForSelected()">
+          View Saved Report
+        </button>
+        <button class="btn btn-accent" onclick="downloadSimilarityReport('excel')">
+          Export Excel
+        </button>
+        <button class="btn btn-outline" onclick="downloadSimilarityReport('pdf')">
+          Export PDF
+        </button>
+      </div>
+    </div>
+
+    <div id="similarity-results-container"></div>
+  </section>
+
+  <!-- Tab 3: Registered Students -->
+  <section id="tab-students" style="display:none;">
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Roll No</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Branch</th>
+              <th>Year</th>
+              <th>Section</th>
+              <th>Email</th>
+            </tr>
+          </thead>
+          <tbody id="students-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Create Assignment Modal -->
+<div class="modal-backdrop" id="create-modal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="ca-modal-title">Post New Assignment</h3>
+      <button class="close-btn" onclick="closeCreateModal()">&times;</button>
+    </div>
+    <form id="create-assignment-form">
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Assignment Title</label>
+          <input type="text" id="ca-title" class="form-control" required placeholder="Enter assignment title" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subject Name</label>
+          <input type="text" id="ca-subject" class="form-control" required placeholder="Enter subject name" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Instructions / Description</label>
+        <textarea id="ca-desc" class="form-control" required placeholder="Enter questions or submission instructions..."></textarea>
+      </div>
+
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Target Department</label>
+          <select id="ca-dept" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target Branch</label>
+          <select id="ca-branch" class="form-control" required></select>
+        </div>
+      </div>
+
+      <div class="grid-3" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Academic Year</label>
+          <select id="ca-year" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <label class="form-label" style="margin:0;">Section(s)</label>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.75rem;" onclick="toggleAllCreateSections()">Select All</button>
+          </div>
+          <div id="ca-sections-box" style="display:flex; gap:10px; flex-wrap:wrap; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+            {% for s in sections %}
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.88rem; cursor:pointer;">
+                <input type="checkbox" name="ca_sections" value="{{ s }}" {{ 'checked' if loop.first else '' }} />
+                Sec {{ s }}
+              </label>
+            {% endfor %}
+          </div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <input type="text" id="ca-manual-section" class="form-control" style="padding:6px 10px; font-size:0.84rem;"
+                   placeholder="Add section manually (e.g., G, H)" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="addManualCreateSection()">+ Add</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max Marks</label>
+          <input type="number" id="ca-marks" class="form-control" value="20" min="1" max="500" required />
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Submission Deadline</label>
+          <input type="datetime-local" id="ca-deadline" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Question Document (Optional PDF/Image/Doc)</label>
+          <input type="file" id="ca-question-file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx" />
+          <div id="ca-existing-q-info" class="muted" style="font-size:0.78rem; margin-top:4px; display:none;"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closeCreateModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="ca-submit-btn">Publish Assignment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Assignment Submissions & Evaluation Modal -->
+<div class="modal-backdrop" id="roster-modal">
+  <div class="modal-dialog" style="max-width: 920px;">
+    <div class="modal-header">
+      <div>
+        <h3 id="roster-title">Assignment Submissions</h3>
+        <div class="muted" id="roster-meta" style="font-size:0.85rem;"></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a id="roster-excel-btn" href="#" class="btn btn-accent btn-sm">Export Excel</a>
+        <a id="roster-pdf-btn" href="#" class="btn btn-outline btn-sm">Export PDF</a>
+        <button class="close-btn" onclick="closeRosterModal()">&times;</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Roll No</th>
+            <th>Student</th>
+            <th>Status</th>
+            <th>Submitted At</th>
+            <th>Answer PDF</th>
+            <th>Marks &amp; Remarks</th>
+          </tr>
+        </thead>
+        <tbody id="roster-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CATALOG = {{ catalog|tojson }};
+  let dashboardData = null;
+
+  let FAC_DEPT = {{ (user.department if user else '')|tojson }};
+  SASS.wireAcademicSelects(
+    CATALOG,
+    document.getElementById("ca-dept"),
+    document.getElementById("ca-branch"),
+    document.getElementById("ca-year"),
+    CATALOG[FAC_DEPT] ? { department: FAC_DEPT } : { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" }
+  );
+
+  function toggleAllCreateSections() {
+    const cbs = [...document.querySelectorAll('input[name="ca_sections"]')];
+    const allChecked = cbs.every((cb) => cb.checked);
+    cbs.forEach((cb) => { cb.checked = !allChecked; });
+  }
+
+  function addManualCreateSection() {
+    const inp = document.getElementById("ca-manual-section");
+    const tokens = inp.value
+      .split(",")
+      .map((s) => s.trim().toUpperCase().replace(/^(SECTION|SEC)\s+/, ""))
+      .filter(Boolean);
+    if (tokens.length === 0) return;
+    const box = document.getElementById("ca-sections-box");
+    tokens.forEach((sec) => {
+      const existing = [...document.querySelectorAll('input[name="ca_sections"]')].find((cb) => cb.value === sec);
+      if (existing) {
+        existing.checked = true;
+      } else {
+        const chip = document.createElement("span");
+        chip.className = "manual-sec-chip";
+        chip.style.cssText = "display:inline-flex; align-items:center; gap:5px; font-size:0.88rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:2px 7px;";
+        chip.innerHTML = `<label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" name="ca_sections" value="${SASS.escapeHtml(sec)}" checked /> Sec ${SASS.escapeHtml(sec)}</label><button type="button" onclick="this.parentElement.remove()" title="Remove section" style="border:none; background:none; color:#b91c1c; font-weight:800; cursor:pointer; padding:0 2px; line-height:1;">&times;</button>`;
+        box.appendChild(chip);
+      }
+    });
+    inp.value = "";
+  }
+
+  // Set default deadline 5 days from now
+  function setDefaultDeadline() {
+    const d = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    document.getElementById("ca-deadline").value = d.toISOString().slice(0, 16);
+  }
+  setDefaultDeadline();
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll(".tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-assignments").style.display = tab === "assignments" ? "block" : "none";
+    document.getElementById("tab-similarity").style.display = tab === "similarity" ? "block" : "none";
+    document.getElementById("tab-students").style.display = tab === "students" ? "block" : "none";
+    if (tab === "similarity") {
+      loadSimilarityForSelected();
+    }
+  }
+
+  let editingAssignmentId = null;
+
+  function _resetCreateEditForm() {
+    editingAssignmentId = null;
+    document.getElementById("create-assignment-form").reset();
+    document.querySelectorAll("#ca-sections-box .manual-sec-chip").forEach((el) => el.remove());
+    document.querySelectorAll('input[name="ca_sections"]').forEach((cb, i) => { cb.checked = i === 0; });
+    document.getElementById("ca-modal-title").textContent = "Post New Assignment";
+    document.getElementById("ca-submit-btn").textContent = "Publish Assignment";
+    document.getElementById("ca-existing-q-info").style.display = "none";
+    SASS.wireAcademicSelects(
+      CATALOG,
+      document.getElementById("ca-dept"),
+      document.getElementById("ca-branch"),
+      document.getElementById("ca-year"),
+      CATALOG[FAC_DEPT] ? { department: FAC_DEPT } : { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" }
+    );
+    setDefaultDeadline();
+  }
+
+  function openCreateModal() {
+    _resetCreateEditForm();
+    document.getElementById("create-modal").classList.add("open");
+  }
+
+  function openEditModal(assignmentId) {
+    if (!dashboardData || !dashboardData.assignments) return;
+    const a = dashboardData.assignments.find((x) => x.id === assignmentId);
+    if (!a) return;
+    _resetCreateEditForm();
+    editingAssignmentId = assignmentId;
+    document.getElementById("ca-modal-title").textContent = "Edit Assignment";
+    document.getElementById("ca-submit-btn").textContent = "Update Assignment";
+    document.getElementById("ca-title").value = a.title;
+    document.getElementById("ca-subject").value = a.subject_name;
+    document.getElementById("ca-desc").value = a.description;
+    document.getElementById("ca-marks").value = a.max_marks;
+    document.getElementById("ca-deadline").value = (a.deadline || "").slice(0, 16);
+
+    SASS.wireAcademicSelects(
+      CATALOG,
+      document.getElementById("ca-dept"),
+      document.getElementById("ca-branch"),
+      document.getElementById("ca-year"),
+      { department: a.department, branch: a.branch, academic_year: a.academic_year }
+    );
+
+    const targetSecs = (a.section || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+    document.querySelectorAll('input[name="ca_sections"]').forEach((cb) => {
+      cb.checked = targetSecs.includes(cb.value);
+    });
+    const known = new Set([...document.querySelectorAll('input[name="ca_sections"]')].map((cb) => cb.value));
+    const extras = targetSecs.filter((s) => !known.has(s));
+    if (extras.length) {
+      document.getElementById("ca-manual-section").value = extras.join(",");
+      addManualCreateSection();
+    }
+
+    const qInfo = document.getElementById("ca-existing-q-info");
+    if (a.question_file) {
+      qInfo.textContent = `Current file attached: ${a.question_file} (upload a new file to replace it)`;
+      qInfo.style.display = "block";
+    }
+    document.getElementById("create-modal").classList.add("open");
+  }
+
+  function closeCreateModal() {
+    document.getElementById("create-modal").classList.remove("open");
+  }
+  function closeRosterModal() {
+    document.getElementById("roster-modal").classList.remove("open");
+  }
+
+  document.getElementById("create-assignment-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    addManualCreateSection();
+    const checkedSecs = [...document.querySelectorAll('input[name="ca_sections"]:checked')].map((cb) => cb.value);
+    if (checkedSecs.length === 0) {
+      SASS.toast("Please select at least one Section.", "error");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("title", document.getElementById("ca-title").value);
+    fd.append("subject_name", document.getElementById("ca-subject").value);
+    fd.append("description", document.getElementById("ca-desc").value);
+    fd.append("department", document.getElementById("ca-dept").value);
+    fd.append("branch", document.getElementById("ca-branch").value);
+    fd.append("academic_year", document.getElementById("ca-year").value);
+    checkedSecs.forEach((s) => fd.append("sections", s));
+    fd.append("max_marks", document.getElementById("ca-marks").value);
+    fd.append("deadline", document.getElementById("ca-deadline").value);
+    const qFile = document.getElementById("ca-question-file").files[0];
+    if (qFile) fd.append("question_file", qFile);
+
+    const url = editingAssignmentId ? `/api/faculty/assignments/${editingAssignmentId}` : "/api/faculty/assignments";
+    const method = editingAssignmentId ? "PUT" : "POST";
+
+    try {
+      const res = await SASS.api(url, { method, body: fd });
+      SASS.toast(res.message, "success");
+      closeCreateModal();
+      _resetCreateEditForm();
+      loadDashboard();
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  });
+
+  async function deleteAssignment(id) {
+    if (!confirm("Delete this assignment and all its submissions?")) return;
+    try {
+      await SASS.api(`/api/faculty/assignments/${id}`, { method: "DELETE" });
+      SASS.toast("Assignment deleted.", "success");
+      loadDashboard();
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  async function openRoster(assignmentId) {
+    try {
+      const data = await SASS.api(`/api/faculty/assignments/${assignmentId}/details`);
+      const a = data.assignment;
+      document.getElementById("roster-title").textContent = `${a.title} (${a.subject_name})`;
+      document.getElementById("roster-meta").textContent =
+        `${a.department} • ${a.branch} • ${a.academic_year} Sec ${a.section} • Deadline: ${a.deadline_readable}`;
+      document.getElementById("roster-excel-btn").href = SASS.authUrl(`/api/faculty/assignments/${assignmentId}/report?format=excel`);
+      document.getElementById("roster-pdf-btn").href = SASS.authUrl(`/api/faculty/assignments/${assignmentId}/report?format=pdf`);
+
+      const tbody = document.getElementById("roster-table-body");
+      if (data.roster.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">No students registered in this branch/section yet.</td></tr>';
+      } else {
+        tbody.innerHTML = data.roster
+          .map((r) => {
+            let badge = '<span class="badge badge-gray">Not Submitted</span>';
+            if (r.display_status === "pending") badge = '<span class="badge badge-yellow">Pending Verification</span>';
+            if (r.display_status === "submitted") badge = '<span class="badge badge-green">Submitted (Verified)</span>';
+            if (r.display_status === "missed") badge = '<span class="badge badge-red">Not Submitted (Missed)</span>';
+            if (r.marks !== null && r.marks !== undefined) {
+              badge += `<div style="margin-top:4px;"><span class="badge badge-blue">Marks: ${r.marks}/${a.max_marks}</span></div>`;
+            }
+
+            const pdfCell = r.submission_id
+              ? `<a href="${SASS.authUrl('/api/submissions/' + r.submission_id + '/pdf')}" target="_blank" class="btn btn-outline btn-sm">View PDF</a>
+                 <a href="${SASS.authUrl('/api/submissions/' + r.submission_id + '/pdf?download=1')}" class="btn btn-outline btn-sm">Download</a>`
+              : '<span class="muted">-</span>';
+
+            const verifyBtn = r.submission_id && !r.is_verified
+              ? `<button class="btn btn-accent btn-sm" onclick="verifySubmission(${r.submission_id}, ${assignmentId})">Verify</button>`
+              : "";
+
+            const gradeCell = r.submission_id
+              ? `<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                   ${verifyBtn}
+                   <input type="number" id="marks-${r.submission_id}" value="${r.marks ?? ''}" min="0" max="${a.max_marks}" step="any"
+                          placeholder="/${a.max_marks}" class="form-control" style="width:74px; padding:5px 8px;"
+                          onkeydown="if(event.key==='Enter'){event.preventDefault();saveEvaluation(${r.submission_id}, ${assignmentId});}" />
+                   <input type="text" id="rem-${r.submission_id}" value="${SASS.escapeHtml(r.remarks ?? '')}"
+                          placeholder="Remarks" class="form-control" style="width:130px; padding:5px 8px;"
+                          onkeydown="if(event.key==='Enter'){event.preventDefault();saveEvaluation(${r.submission_id}, ${assignmentId});}" />
+                   <button class="btn btn-primary btn-sm" id="save-eval-${r.submission_id}" onclick="saveEvaluation(${r.submission_id}, ${assignmentId})">Save</button>
+                 </div>`
+              : '<span class="muted">Not submitted</span>';
+
+            return `
+              <tr>
+                <td><strong>${SASS.escapeHtml(r.roll_number)}</strong></td>
+                <td>${SASS.escapeHtml(r.student_name)} <span class="muted" style="font-size:0.78rem;">(Sec ${SASS.escapeHtml(r.section)})</span></td>
+                <td>${badge}</td>
+                <td>${SASS.escapeHtml(r.submitted_readable)}</td>
+                <td>${pdfCell}</td>
+                <td>${gradeCell}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+      document.getElementById("roster-modal").classList.add("open");
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  async function verifySubmission(submissionId, assignmentId) {
+    const marksEl = document.getElementById(`marks-${submissionId}`);
+    const remEl = document.getElementById(`rem-${submissionId}`);
+    const marks = marksEl ? marksEl.value.trim() : "";
+    const remarks = remEl ? remEl.value.trim() : "";
+    try {
+      const res = await SASS.api(`/api/faculty/submissions/${submissionId}/evaluate`, {
+        method: "POST",
+        body: { verify_only: true, marks, remarks },
+      });
+      SASS.toast(res.message || "Verified!", "success");
+      await openRoster(assignmentId);
+      loadDashboard();
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  async function saveEvaluation(submissionId, assignmentId) {
+    const marksEl = document.getElementById(`marks-${submissionId}`);
+    const remEl = document.getElementById(`rem-${submissionId}`);
+    const btn = document.getElementById(`save-eval-${submissionId}`);
+    const marks = marksEl ? marksEl.value.trim() : "";
+    const remarks = remEl ? remEl.value.trim() : "";
+    if (marks === "" && remarks === "") {
+      SASS.toast("Please enter marks before clicking Save.", "error");
+      if (marksEl) marksEl.focus();
+      return;
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+    }
+    try {
+      const res = await SASS.api(`/api/faculty/submissions/${submissionId}/evaluate`, {
+        method: "POST",
+        body: { marks, remarks },
+      });
+      SASS.toast(res.message || "Marks and remarks saved!", "success");
+      if (assignmentId) await openRoster(assignmentId);
+      loadDashboard();
+    } catch (err) {
+      SASS.toast(err.message, "error");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Save";
+      }
+    }
+  }
+
+  function jumpToSimilarity(assignmentId) {
+    document.getElementById("sim-assignment-select").value = assignmentId;
+    const simTabBtn = document.querySelectorAll(".tabs .tab-btn")[1];
+    switchTab("similarity", simTabBtn);
+  }
+
+  function downloadSimilarityReport(fmt) {
+    const assignmentId = document.getElementById("sim-assignment-select").value;
+    if (!assignmentId) {
+      SASS.toast("Select an assignment first.", "error");
+      return;
+    }
+    window.location.href = SASS.authUrl(`/api/faculty/assignments/${assignmentId}/report?format=${fmt}&scope=similarity`);
+  }
+
+  async function runHandwritingAnalysis() {
+    const assignmentId = document.getElementById("sim-assignment-select").value;
+    const threshold = document.getElementById("sim-threshold").value;
+    if (!assignmentId) return;
+    const btn = document.getElementById("btn-run-ai");
+    btn.disabled = true;
+    btn.textContent = "Analyzing Handwriting...";
+    try {
+      const res = await SASS.api(`/api/faculty/assignments/${assignmentId}/analyze-handwriting`, {
+        method: "POST",
+        body: { threshold: Number(threshold) },
+      });
+      SASS.toast(res.message, "success");
+      await loadSimilarityForSelected();
+      loadDashboard();
+    } catch (err) {
+      SASS.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Run AI Similarity Analysis";
+    }
+  }
+
+  async function loadSimilarityForSelected() {
+    const assignmentId = document.getElementById("sim-assignment-select").value;
+    const container = document.getElementById("similarity-results-container");
+    if (!assignmentId) {
+      container.innerHTML = '<div class="card muted">Create an assignment first to inspect handwriting similarity.</div>';
+      return;
+    }
+    try {
+      const data = await SASS.api(`/api/faculty/assignments/${assignmentId}/details`);
+      const reports = data.similarity_reports || [];
+      if (reports.length === 0) {
+        container.innerHTML =
+          '<div class="card"><p class="muted" style="margin:0;">No similarity analysis run yet for this assignment. Click <strong>Run AI Similarity Analysis</strong> above (requires at least 2 submissions).</p></div>';
+        return;
+      }
+
+      container.innerHTML = reports
+        .map((r) => {
+          const level = r.similarity_score >= data.flag_threshold ? "high" : r.similarity_score >= 55 ? "medium" : "low";
+          const fb = r.feature_breakdown || {};
+          const bar = (label, val) => `
+            <div style="margin-bottom:7px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                <span>${label}</span><strong>${val ?? 0}%</strong>
+              </div>
+              <div class="sim-bar-wrap"><div class="sim-bar-fill ${val >= 75 ? 'high' : val >= 55 ? 'medium' : 'low'}" style="width:${val ?? 0}%"></div></div>
+            </div>
+          `;
+          return `
+            <div class="card" style="margin-bottom:14px; border-left: 5px solid ${r.is_flagged ? 'var(--danger)' : 'var(--success)'};">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div>
+                  <strong style="font-size:1.03rem;">
+                    ${SASS.escapeHtml(r.student_a_name)} (${SASS.escapeHtml(r.roll_a)})
+                    &harr;
+                    ${SASS.escapeHtml(r.student_b_name)} (${SASS.escapeHtml(r.roll_b)})
+                  </strong>
+                  <div class="muted" style="font-size:0.8rem;">Analyzed: ${SASS.escapeHtml(r.analyzed_readable)}</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:1.3rem; font-weight:800; color:${r.is_flagged ? 'var(--danger)' : 'var(--text)'};">
+                    ${r.similarity_score}% Match
+                  </span>
+                  ${r.is_flagged ? '<span class="badge badge-red">Flagged for Review</span>' : '<span class="badge badge-green">Distinct Style</span>'}
+                  ${r.reviewed ? '<span class="badge badge-teal">Reviewed</span>' : ''}
+                </div>
+              </div>
+
+              <div class="grid-2" style="gap:14px;">
+                <div>
+                  ${bar("Slant Angle Distribution", fb.slant_similarity)}
+                  ${bar("Stroke Width & Ink Density", fb.stroke_similarity)}
+                  ${bar("Letter Shape Geometry", fb.letter_shape_similarity)}
+                </div>
+                <div>
+                  ${bar("Line & Word Spacing Rhythm", fb.spacing_similarity)}
+                  ${bar("Writing Pattern Texture", fb.pattern_similarity)}
+                  <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                    <a href="${SASS.authUrl('/api/submissions/' + r.submission_a_id + '/pdf')}" target="_blank" class="btn btn-outline btn-sm">PDF: ${SASS.escapeHtml(r.roll_a)}</a>
+                    <a href="${SASS.authUrl('/api/submissions/' + r.submission_b_id + '/pdf')}" target="_blank" class="btn btn-outline btn-sm">PDF: ${SASS.escapeHtml(r.roll_b)}</a>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <input type="text" id="rev-note-${r.id}" class="form-control" style="flex:1; min-width:220px;"
+                       value="${SASS.escapeHtml(r.review_note || '')}" placeholder="Faculty verification note..." />
+                <button class="btn btn-accent btn-sm" onclick="markReviewed(${r.id})">
+                  ${r.reviewed ? 'Update Review Note' : 'Mark as Verified / Reviewed'}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  async function markReviewed(reportId) {
+    const note = document.getElementById(`rev-note-${reportId}`).value;
+    try {
+      await SASS.api(`/api/faculty/similarity/${reportId}/review`, {
+        method: "POST",
+        body: { reviewed: true, review_note: note },
+      });
+      SASS.toast("Review saved.", "success");
+      loadSimilarityForSelected();
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  async function loadDashboard() {
+    try {
+      const data = await SASS.api("/api/faculty/dashboard");
+      dashboardData = data;
+      if (data.faculty) {
+        const f = data.faculty;
+        FAC_DEPT = f.department || "";
+        document.getElementById("fac-welcome-title").textContent = `${f.name} (${f.faculty_code})`;
+        document.getElementById("fac-welcome-meta").innerHTML =
+          `${SASS.escapeHtml(f.designation)} &bull; <strong>Department:</strong> ${SASS.escapeHtml(f.department)}`;
+      }
+      document.getElementById("btn-overview-excel").href = SASS.authUrl("/api/faculty/reports/overview?format=excel");
+      document.getElementById("btn-overview-pdf").href = SASS.authUrl("/api/faculty/reports/overview?format=pdf");
+      const s = data.summary;
+      document.getElementById("kpi-students").textContent = s.total_students;
+      document.getElementById("kpi-posted").textContent = s.assignments_posted;
+      document.getElementById("kpi-submitted").textContent = s.submitted_assignments;
+      document.getElementById("kpi-pending").textContent = s.pending_submissions;
+      document.getElementById("kpi-not-submitted").textContent = s.not_submitted_submissions;
+      document.getElementById("kpi-missed").textContent = s.missed_submissions;
+      document.getElementById("kpi-flagged").textContent = s.flagged_similarity_pairs;
+
+      const listEl = document.getElementById("faculty-assignments-list");
+      const simSelect = document.getElementById("sim-assignment-select");
+      const prevSel = simSelect.value;
+      simSelect.innerHTML = "";
+
+      if (data.assignments.length === 0) {
+        listEl.innerHTML = '<div class="card" style="grid-column:1/-1;"><p class="muted">No assignments posted yet.</p></div>';
+      } else {
+        listEl.innerHTML = data.assignments
+          .map((a) => {
+            const opt = document.createElement("option");
+            opt.value = a.id;
+            opt.textContent = `${a.title} (${a.academic_year} Sec ${a.section})`;
+            simSelect.appendChild(opt);
+
+            return `
+              <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                  <div>
+                    <div class="muted" style="font-size:0.8rem; font-weight:700;">${SASS.escapeHtml(a.subject_name)}</div>
+                    <h3 style="margin:2px 0 6px; font-size:1.08rem;">${SASS.escapeHtml(a.title)}</h3>
+                  </div>
+                  ${a.is_past_deadline ? '<span class="badge badge-red">Closed</span>' : '<span class="badge badge-green">Active</span>'}
+                </div>
+                <p class="muted" style="font-size:0.88rem; margin:0 0 10px;">${SASS.escapeHtml(a.description)}</p>
+                <div style="font-size:0.84rem; margin-bottom:10px;">
+                  <strong>Target:</strong> ${SASS.escapeHtml(a.department)} &bull; ${SASS.escapeHtml(a.branch)} &bull; ${SASS.escapeHtml(a.academic_year)} Sec ${SASS.escapeHtml(a.section)}<br/>
+                  <strong>Deadline:</strong> ${SASS.escapeHtml(a.deadline_readable)}
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                  <span class="badge badge-green">${a.submitted_count}/${a.target_students} Submitted (Verified)</span>
+                  <span class="badge badge-yellow">${a.pending_count} Pending Verification</span>
+                  ${a.not_submitted_count > 0 ? `<span class="badge badge-gray">${a.not_submitted_count} Not Submitted</span>` : ''}
+                  ${a.missed_count > 0 ? `<span class="badge badge-red">${a.missed_count} Missed</span>` : ''}
+                  ${a.flagged_count > 0 ? `<span class="badge badge-red">${a.flagged_count} AI Flag(s)</span>` : ''}
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-primary btn-sm" onclick="openRoster(${a.id})">View Submissions &amp; Grade</button>
+                  <button class="btn btn-outline btn-sm" onclick="openEditModal(${a.id})">Edit</button>
+                  <button class="btn btn-accent btn-sm" onclick="jumpToSimilarity(${a.id})">AI Handwriting Check</button>
+                  <a href="${SASS.authUrl('/api/faculty/assignments/' + a.id + '/report?format=excel')}" class="btn btn-outline btn-sm">Excel</a>
+                  <a href="${SASS.authUrl('/api/faculty/assignments/' + a.id + '/report?format=pdf')}" class="btn btn-outline btn-sm">PDF</a>
+                  <button class="btn btn-outline btn-sm" onclick="deleteAssignment(${a.id})">Delete</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+        if (prevSel && [...simSelect.options].some((o) => o.value === prevSel)) {
+          simSelect.value = prevSel;
+        }
+      }
+
+      document.getElementById("students-table-body").innerHTML = data.students
+        .map(
+          (st) => `
+          <tr>
+            <td><strong>${SASS.escapeHtml(st.roll_number)}</strong></td>
+            <td>${SASS.escapeHtml(st.name)}</td>
+            <td>${SASS.escapeHtml(st.department)}</td>
+            <td>${SASS.escapeHtml(st.branch)}</td>
+            <td>${SASS.escapeHtml(st.academic_year)}</td>
+            <td>${SASS.escapeHtml(st.section)}</td>
+            <td>${SASS.escapeHtml(st.email)}</td>
+          </tr>`
+        )
+        .join("");
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/faculty/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  loadDashboard();
+</script>
+{% endblock %}

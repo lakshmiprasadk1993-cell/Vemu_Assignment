@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Student Register - Smart Assignment System</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+             style="width:42px; height:42px; border-radius:50%; object-fit:cover; background:#fff; padding:2px; border:2px solid #38bdf8;" />
+        <div style="line-height:1.15;">
+          <div style="font-size:1rem; font-weight:800;">VEMU Institute of Technology</div>
+          <div style="font-size:0.74rem; color:#93c5fd; font-weight:600;">Smart Assignment Submission System</div>
+        </div>
+      </a>
+      <div class="nav-links" id="main-nav-links">
+        <a href="/">Home</a>
+        <a href="/mobile">Mobile App</a>
+        
+          <a href="/student/login">Student Portal</a>
+          <a href="/faculty/login">Faculty Portal</a>
+        
+      </div>
+    </div>
+  </nav>
+
+  
+<main class="container" style="padding: 34px 20px 60px; max-width: 620px;">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <span class="badge badge-blue">STUDENT PORTAL</span>
+        <h2 style="margin:6px 0 0;">Create Account</h2>
+      </div>
+      <div style="display:flex; gap:8px;">
+        
+          <a href="/student/login" class="btn btn-outline btn-sm">Already Registered? Login</a>
+        
+      </div>
+    </div>
+
+    <div id="auth-error" class="alert alert-danger" style="display:none;"></div>
+
+    
+      <form id="register-form">
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" id="name" class="form-control" required placeholder="Enter full name" />
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">Roll Number</label>
+            <input type="text" id="roll_number" class="form-control" required placeholder="Enter roll number" />
+          </div>
+          
+        </div>
+
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="email" class="form-control" required placeholder="name@institution.edu" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="password" class="form-control" required minlength="4" placeholder="Create password" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Department</label>
+          <select id="department" class="form-control" required></select>
+        </div>
+
+        
+        <div class="grid-3" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Branch</label>
+            <select id="branch" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Academic Year</label>
+            <select id="academic_year" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <select id="section" class="form-control" required onchange="toggleManualStudentSection()">
+              
+                <option value="A">Section A</option>
+              
+                <option value="B">Section B</option>
+              
+                <option value="C">Section C</option>
+              
+                <option value="D">Section D</option>
+              
+                <option value="E">Section E</option>
+              
+                <option value="F">Section F</option>
+              
+              <option value="__MANUAL__">Other (Enter Manually)</option>
+            </select>
+            <input type="text" id="manual-section" class="form-control" style="display:none; margin-top:6px;"
+                   placeholder="Enter section name (e.g., G, H, S1)" />
+          </div>
+        </div>
+        
+
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px;">
+          Register Student Account
+        </button>
+      </form>
+    
+  </div>
+</main>
+
+
+  <script src="/static/js/config.js"></script>
+  <script src="/static/js/common.js"></script>
+  
+<script>
+  const ROLE = "student";
+  const MODE = "register";
+  const CATALOG = {"Bachelor of Business Administration(BBA)": {"BBA": ["I BBA", "II BBA", "III BBA"]}, "Civil Engineering (CE)": {"CE": ["I Year", "II Year", "III Year", "IV Year"]}, "Computer Applications(BCA)(MCA)": {"BCA": ["I BCA", "II BCA", "III BCA"], "MCA": ["I MCA", "II MCA"]}, "Computer Science and Engineering": {"AI": ["I Year", "II Year", "III Year", "IV Year"], "AI\u0026DS": ["I Year", "II Year", "III Year", "IV Year"], "AI\u0026ML": ["I Year", "II Year", "III Year", "IV Year"], "CSE": ["I Year", "II Year", "III Year", "IV Year"], "CSIT": ["I Year", "II Year", "III Year", "IV Year"]}, "Electrical and Electronics Engineering (EEE)": {"EEE": ["I Year", "II Year", "III Year", "IV Year"]}, "Electronics and Communication Engineering (ECE)": {"ECE": ["I Year", "II Year", "III Year", "IV Year"]}, "Master of Business Administration (MBA)": {"MBA": ["I MBA", "II MBA"]}, "Mechanical Engineering (ME)": {"ME": ["I Year", "II Year", "III Year", "IV Year"]}};
+
+  function showError(msg) {
+    const box = document.getElementById("auth-error");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  if (MODE === "login") {
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await SASS.api(`/api/${ROLE}/login`, {
+          method: "POST",
+          body: {
+            identifier: document.getElementById("identifier").value,
+            password: document.getElementById("password").value,
+          },
+        });
+        if (res.token) SASS.setToken(res.token);
+        window.location.href = res.redirect;
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  } else {
+    function toggleManualStudentSection() {
+      const sel = document.getElementById("section");
+      const inp = document.getElementById("manual-section");
+      if (!sel || !inp) return;
+      const isManual = sel.value === "__MANUAL__";
+      inp.style.display = isManual ? "block" : "none";
+      inp.required = isManual;
+    }
+
+    const deptEl = document.getElementById("department");
+    if (ROLE === "student") {
+      SASS.wireAcademicSelects(
+        CATALOG,
+        deptEl,
+        document.getElementById("branch"),
+        document.getElementById("academic_year"),
+        { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" }
+      );
+    } else {
+      Object.keys(CATALOG).forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d;
+        deptEl.appendChild(opt);
+      });
+    }
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById("name").value,
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value,
+        department: document.getElementById("department").value,
+      };
+      if (ROLE === "student") {
+        const secVal = document.getElementById("section").value;
+        body.roll_number = document.getElementById("roll_number").value;
+        body.branch = document.getElementById("branch").value;
+        body.academic_year = document.getElementById("academic_year").value;
+        body.section = secVal === "__MANUAL__" ? document.getElementById("manual-section").value.trim() : secVal;
+      } else {
+        body.faculty_code = document.getElementById("faculty_code").value;
+        body.designation = document.getElementById("designation").value;
+      }
+
+      try {
+        const res = await SASS.api(`/api/${ROLE}/register`, { method: "POST", body });
+        if (res.token) SASS.setToken(res.token);
+        window.location.href = res.redirect;
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  }
+</script>
+
+</body>
+</html>

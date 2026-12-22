@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+smart_assignment.db
+uploads/
+firebase-service-account.json
+.env
+mobile-app/node_modules/
+mobile-app/android/.gradle/
+mobile-app/android/build/
+mobile-app/android/app/build/

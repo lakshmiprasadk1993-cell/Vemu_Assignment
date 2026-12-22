@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>VEMU Institute of Technology - SmartAssign</title>
+  <link rel="stylesheet" href="static/css/style.css" />
+  <style>
+    body { background: #eef2f7; padding-bottom: 78px; }
+    .mobile-shell { max-width: 560px; margin: 0 auto; min-height: 100vh; background: #f8fafc; position: relative; }
+    .mobile-topbar {
+      background: linear-gradient(135deg, #0f172a, #1d4ed8);
+      color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      position: sticky; top: 0; z-index: 45;
+    }
+    .menu-toggle-btn {
+      background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 9px; padding: 7px 10px; display: inline-flex; align-items: center; gap: 6px;
+      font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: inherit;
+    }
+    .mobile-drawer {
+      background: #0f172a; color: #fff; border-bottom: 2px solid #1d4ed8; padding: 10px 14px 14px;
+      display: none; position: sticky; top: 60px; z-index: 44; box-shadow: 0 12px 26px rgba(15, 23, 42, 0.32);
+    }
+    .mobile-drawer.open { display: block; }
+    .drawer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .drawer-item {
+      display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.09); color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; padding: 9px 11px;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer; text-decoration: none; font-family: inherit; text-align: left;
+    }
+    .drawer-item.danger { background: rgba(185, 28, 28, 0.28); border-color: rgba(248, 113, 113, 0.35); }
+    .mobile-content { padding: 14px; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 560px; background: #fff; border-top: 1px solid #cbd5e1;
+      display: grid; grid-template-columns: repeat(4, 1fr); z-index: 40;
+    }
+    .bottom-tab {
+      border: none; background: transparent; padding: 10px 4px 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 0.72rem; font-weight: 700; color: #64748b; cursor: pointer; font-family: inherit;
+    }
+    .bottom-tab.active { color: #1d4ed8; }
+    .bottom-tab svg { width: 22px; height: 22px; }
+    .m-card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip-btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px;
+      padding: 5px 12px; font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .chip-btn.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .mini-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .mini-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 11px; padding: 9px 10px; text-align: center; }
+    .mini-kpi .lbl { font-size: 0.7rem; color: #64748b; font-weight: 700; }
+    .mini-kpi .val { font-size: 1.15rem; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="mobile-shell">
+    <header class="mobile-topbar">
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <img src="static/images/vemu_logo.jpg" alt="VEMU Logo"
+             style="width:36px; height:36px; border-radius:50%; object-fit:cover; background:#fff; padding:2px; flex-shrink:0;" />
+        <div style="min-width:0;">
+          <div style="font-weight:800; font-size:0.93rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">VEMU Institute of Technology</div>
+          <div id="m-subtitle" style="font-size:0.73rem; color:#bfdbfe;">SmartAssign Android Client</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+        <span class="badge badge-teal" id="conn-badge">Ready</span>
+      </div>
+    </header>
+
+    <main class="mobile-content">
+      <section id="m-auth-view">
+        <div class="m-card">
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <button id="m-role-stu" class="btn btn-primary btn-sm" style="flex:1;" onclick="setAuthRole('student')">Student Portal</button>
+            <button id="m-role-fac" class="btn btn-outline btn-sm" style="flex:1;" onclick="setAuthRole('faculty')">Faculty Portal</button>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button id="m-mode-login" class="chip-btn active" style="flex:1;" onclick="setAuthMode('login')">Sign In</button>
+            <button id="m-mode-reg" class="chip-btn" style="flex:1;" onclick="setAuthMode('register')">Register Account</button>
+          </div>
+
+          <form id="m-login-form">
+            <div class="form-group">
+              <label class="form-label" id="m-id-label">Roll Number or Email</label>
+              <input type="text" id="m-identifier" class="form-control" required placeholder="Enter roll number or email" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="m-password" class="form-control" required placeholder="Password" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+          </form>
+
+          <form id="m-register-form" style="display:none;">
+            <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="mr-name" class="form-control" required /></div>
+            <div class="form-group"><label class="form-label" id="mr-code-label">Roll Number</label><input type="text" id="mr-code" class="form-control" required /></div>
+            <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="mr-email" class="form-control" required /></div>
+            <div class="form-group"><label class="form-label">Password</label><input type="password" id="mr-password" class="form-control" required minlength="4" /></div>
+            <div class="form-group"><label class="form-label">Department</label><select id="mr-dept" class="form-control" required></select></div>
+            <div id="mr-student-fields">
+              <div class="grid-2" style="grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-group"><label class="form-label">Branch</label><select id="mr-branch" class="form-control"></select></div>
+                <div class="form-group"><label class="form-label">Year</label><select id="mr-year" class="form-control"></select></div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Section</label>
+                <select id="mr-section" class="form-control" onchange="toggleMobileRegManualSection()">
+                  <option value="A">Section A</option><option value="B">Section B</option><option value="C">Section C</option>
+                  <option value="D">Section D</option><option value="E">Section E</option><option value="F">Section F</option>
+                  <option value="__MANUAL__">Other (Enter Manually)</option>
+                </select>
+                <input type="text" id="mr-manual-section" class="form-control" style="display:none; margin-top:6px;" placeholder="Enter section (e.g., G, H)" />
+              </div>
+            </div>
+            <div id="mr-faculty-fields" style="display:none;">
+              <div class="form-group"><label class="form-label">Designation</label><input type="text" id="mr-designation" class="form-control" value="Assistant Professor" /></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="m-student-views" style="display:none;">
+        <div id="ms-tab-home">
+          <div class="m-card" style="background:linear-gradient(135deg,#eff6ff,#f0fdfa);">
+            <div style="font-weight:800;" id="ms-profile-name">Student</div>
+            <div class="muted" style="font-size:0.8rem;" id="ms-profile-meta"></div>
+          </div>
+          <div class="mini-kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+            <div class="mini-kpi"><div class="lbl">Not Sub.</div><div class="val" style="color:var(--danger);" id="ms-kpi-not-sub">0</div></div>
+            <div class="mini-kpi"><div class="lbl">Pending</div><div class="val" style="color:var(--warning);" id="ms-kpi-pending">0</div></div>
+            <div class="mini-kpi"><div class="lbl">Submitted</div><div class="val" style="color:var(--success);" id="ms-kpi-done">0</div></div>
+            <div class="mini-kpi"><div class="lbl">Missed</div><div class="val" style="color:var(--danger);" id="ms-kpi-missed">0</div></div>
+          </div>
+          <div class="chip-row">
+            <button class="chip-btn active" onclick="setStudentFilter('all', this)">All</button>
+            <button class="chip-btn" onclick="setStudentFilter('not_submitted', this)">Not Submitted</button>
+            <button class="chip-btn" onclick="setStudentFilter('pending', this)">Pending</button>
+            <button class="chip-btn" onclick="setStudentFilter('submitted', this)">Submitted</button>
+            <button class="chip-btn" onclick="setStudentFilter('missed', this)">Missed</button>
+          </div>
+          <div id="ms-assignments-list"></div>
+        </div>
+
+        <div id="ms-tab-scan" style="display:none;">
+          <div class="m-card">
+            <h3 style="margin:0 0 10px;">Submit Assignment (Scan or PDF)</h3>
+            <div class="form-group"><label class="form-label">Pending Assignment</label><select id="ms-scan-assign" class="form-control"></select></div>
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+              <button type="button" id="ms-mode-scan-btn" class="chip-btn active" style="flex:1;" onclick="switchMobileSubmitMode('scan')">Scan Pages &rarr; PDF</button>
+              <button type="button" id="ms-mode-pdf-btn" class="chip-btn" style="flex:1;" onclick="switchMobileSubmitMode('pdf')">Upload PDF</button>
+            </div>
+            <div id="ms-duplicate-alert" class="alert alert-danger" style="display:none; font-size:0.84rem;">
+              <div id="ms-duplicate-msg" style="font-weight:700; margin-bottom:8px;"></div>
+              <button type="button" class="btn btn-danger btn-sm" onclick="clearMobileReupload()">Clear &amp; Re-upload Original Document</button>
+            </div>
+            <div id="ms-scan-panel">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="mScanner.startCamera()">Live Camera</button>
+                <label class="btn btn-accent btn-sm" style="margin:0; cursor:pointer;">Take / Pick Photo<input type="file" id="ms-file-input" accept="image/*" capture="environment" multiple style="display:none;" /></label>
+              </div>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; margin-bottom:10px;"><input type="checkbox" id="ms-enhance-cb" checked /> Enhance Scan Contrast</label>
+              <div class="camera-box" id="ms-camera-box" style="display:none;">
+                <video id="ms-camera-video" autoplay playsinline></video>
+                <div style="padding:8px; display:flex; justify-content:center; gap:8px; background:#1e293b;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="mScanner.captureFromCamera()">Snap Page</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="mScanner.stopCamera()">Close</button>
+                </div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong id="ms-page-count" style="font-size:0.86rem;">0 page(s) ready</strong>
+                <button type="button" class="btn btn-outline btn-sm" onclick="mScanner.clear()">Clear</button>
+              </div>
+              <div class="scan-pages-grid" id="ms-pages-grid"></div>
+              <button type="button" class="btn btn-primary" style="width:100%; margin-top:14px;" id="ms-submit-btn" onclick="submitMobileScan()">Convert to PDF &amp; Submit</button>
+            </div>
+            <div id="ms-pdf-panel" style="display:none;">
+              <div class="form-group"><label class="form-label">Select PDF (.pdf)</label><input type="file" id="ms-direct-pdf-input" accept="application/pdf,.pdf" class="form-control" /></div>
+              <button type="button" class="btn btn-primary" style="width:100%;" id="ms-submit-pdf-btn" onclick="submitMobileDirectPdf()">Submit PDF Assignment</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ms-tab-history" style="display:none;">
+          <h3 style="margin:0 0 10px;">Submission History</h3>
+          <div id="ms-history-list"></div>
+        </div>
+      </section>
+
+      <section id="m-faculty-views" style="display:none;">
+        <div id="mf-tab-home">
+          <div class="m-card" style="background:linear-gradient(135deg,#f0fdfa,#eff6ff);">
+            <div style="font-weight:800;" id="mf-profile-name">Faculty</div>
+            <div class="muted" style="font-size:0.8rem;" id="mf-profile-meta"></div>
+          </div>
+          <div class="mini-kpi-grid" id="mf-kpis"></div>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <button type="button" class="btn btn-accent btn-sm" style="flex:1;" onclick="window.open(SASS.apiUrl('/api/faculty/reports/overview?format=excel'),'_blank')">Export Excel</button>
+            <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="window.open(SASS.apiUrl('/api/faculty/reports/overview?format=pdf'),'_blank')">Export PDF</button>
+          </div>
+          <div class="chip-row">
+            <button class="chip-btn active" onclick="switchFacultySubView('assignments', this)">Assignments</button>
+            <button class="chip-btn" onclick="switchFacultySubView('students', this)">Registered Students</button>
+          </div>
+          <div id="mf-assignments-list"></div>
+          <div id="mf-students-list" style="display:none;"></div>
+        </div>
+
+        <div id="mf-tab-post" style="display:none;">
+          <div class="m-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h3 id="mf-form-title" style="margin:0;">Create &amp; Post Assignment</h3>
+              <button type="button" id="mf-cancel-edit-btn" class="btn btn-outline btn-sm" style="display:none;" onclick="resetMobileCreateEdit()">Cancel</button>
+            </div>
+            <form id="mf-create-form">
+              <div class="form-group"><label class="form-label">Title</label><input id="mf-title" class="form-control" required /></div>
+              <div class="form-group"><label class="form-label">Subject</label><input id="mf-subject" class="form-control" required /></div>
+              <div class="form-group"><label class="form-label">Description</label><textarea id="mf-desc" class="form-control" required></textarea></div>
+              <div class="form-group"><label class="form-label">Department</label><select id="mf-dept" class="form-control"></select></div>
+              <div class="form-group"><label class="form-label">Branch</label><select id="mf-branch" class="form-control"></select></div>
+              <div class="grid-2" style="grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-group"><label class="form-label">Year</label><select id="mf-year" class="form-control"></select></div>
+                <div class="form-group">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <label class="form-label" style="margin:0;">Section(s)</label>
+                    <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;" onclick="toggleAllMobileSections()">All</button>
+                  </div>
+                  <div id="mf-sections-box" style="display:flex; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="A" checked /> Sec A</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="B" /> Sec B</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="C" /> Sec C</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="D" /> Sec D</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="E" /> Sec E</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.84rem;"><input type="checkbox" name="mf_sections" value="F" /> Sec F</label>
+                  </div>
+                  <div style="display:flex; gap:6px; margin-top:6px;">
+                    <input type="text" id="mf-manual-section" class="form-control" style="padding:6px 8px; font-size:0.82rem;" placeholder="Add section manually (e.g., G, H)" />
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addManualMobileSection()">+ Add</button>
+                  </div>
+                </div>
+              </div>
+              <div class="grid-2" style="grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-group"><label class="form-label">Max Marks</label><input type="number" id="mf-marks" class="form-control" value="20" required /></div>
+                <div class="form-group"><label class="form-label">Deadline</label><input type="datetime-local" id="mf-deadline" class="form-control" required /></div>
+              </div>
+              <div class="form-group"><label class="form-label">Question File (Optional)</label><input type="file" id="mf-question-file" class="form-control" /><div id="mf-existing-q-info" class="muted" style="font-size:0.76rem; margin-top:4px; display:none;"></div></div>
+              <button type="submit" id="mf-submit-assign-btn" class="btn btn-primary" style="width:100%;">Publish Assignment</button>
+            </form>
+          </div>
+        </div>
+
+        <div id="mf-tab-ai" style="display:none;">
+          <div class="alert alert-warning" style="font-size:0.82rem;">
+            AI similarity assists faculty verification only and does not independently prove misconduct.
+          </div>
+          <div class="m-card">
+            <div class="form-group"><label class="form-label">Assignment</label><select id="mf-ai-select" class="form-control"></select></div>
+            <div class="form-group"><label class="form-label">Flag Threshold (%)</label><input type="number" id="mf-ai-threshold" class="form-control" value="75" /></div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button class="btn btn-primary" style="flex:1;" id="mf-btn-run-ai" onclick="runMobileAI()">Run AI Check</button>
+              <button class="btn btn-outline" style="flex:1;" onclick="loadMobileAIResults()">View Report</button>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-accent btn-sm" style="flex:1;" onclick="downloadMobileSimReport('excel')">Export Excel</button>
+              <button class="btn btn-outline btn-sm" style="flex:1;" onclick="downloadMobileSimReport('pdf')">Export PDF</button>
+            </div>
+          </div>
+          <div id="mf-ai-results"></div>
+        </div>
+      </section>
+
+      <section id="m-tab-account" style="display:none;">
+        <div class="m-card">
+          <h3 style="margin:0 0 8px;">Offline Flask Server Connection</h3>
+          <p class="muted" style="font-size:0.84rem;">Set your PC's local Wi-Fi URL (e.g. <code>http://192.168.0.109:5000</code>) or <code>http://10.0.2.2:5000</code> for Android Emulator.</p>
+          <div class="form-group"><label class="form-label">Server URL</label><input type="text" id="m-server-url" class="form-control" /></div>
+          <button class="btn btn-primary" style="width:100%; margin-bottom:10px;" onclick="saveServerUrl()">Save &amp; Connect</button>
+          <button id="m-logout-btn" class="btn btn-danger" style="width:100%; display:none;" onclick="mobileLogout()">Logout</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="bottom-tab active" data-tab="home" onclick="switchMobileTab('home', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="bottom-tab" data-tab="action" onclick="switchMobileTab('action', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+        <span id="nav-label-2">Scan PDF</span>
+      </button>
+      <button class="bottom-tab" data-tab="records" onclick="switchMobileTab('records', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span id="nav-label-3">History</span>
+      </button>
+      <button class="bottom-tab" data-tab="account" onclick="switchMobileTab('account', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <span>Options</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop" id="m-roster-modal">
+    <div class="modal-dialog" style="max-width:540px; padding:16px;">
+      <div class="modal-header">
+        <div><h3 id="m-roster-title">Submissions &amp; Grading</h3><div class="muted" id="m-roster-meta" style="font-size:0.78rem;"></div></div>
+        <button class="close-btn" onclick="closeMobileRoster()">&times;</button>
+      </div>
+      <div id="m-roster-cards"></div>
+    </div>
+  </div>
+
+  <script src="static/js/config.js"></script>
+  <script src="static/js/common.js"></script>
+  <script src="static/js/scanner.js"></script>
+  <script>
+    if (!localStorage.getItem("sass_server_url")) localStorage.setItem("sass_server_url", "http://10.0.2.2:5000");
+    document.getElementById("m-server-url").value = localStorage.getItem("sass_server_url");
+
+    let CATALOG = {
+      "Computer Science and Engineering": {
+        "CSE": ["I Year", "II Year", "III Year", "IV Year"],
+        "AI&ML": ["I Year", "II Year", "III Year", "IV Year"],
+        "AI": ["I Year", "II Year", "III Year", "IV Year"],
+        "AI&DS": ["I Year", "II Year", "III Year", "IV Year"],
+        "CSIT": ["I Year", "II Year", "III Year", "IV Year"]
+      },
+      "Electronics and Communication Engineering (ECE)": { "ECE": ["I Year", "II Year", "III Year", "IV Year"] },
+      "Electrical and Electronics Engineering (EEE)": { "EEE": ["I Year", "II Year", "III Year", "IV Year"] },
+      "Mechanical Engineering (ME)": { "ME": ["I Year", "II Year", "III Year", "IV Year"] },
+      "Civil Engineering (CE)": { "CE": ["I Year", "II Year", "III Year", "IV Year"] },
+      "Master of Business Administration (MBA)": { "MBA": ["I MBA", "II MBA"] },
+      "Bachelor of Business Administration(BBA)": { "BBA": ["I BBA", "II BBA", "III BBA"] },
+      "Computer Applications(BCA)(MCA)": { "BCA": ["I BCA", "II BCA", "III BCA"], "MCA": ["I MCA", "II MCA"] }
+    };
+    let currentUser = null, authRole = "student", studentAssignments = [], studentFilter = "all";
+
+    const mScanner = new DocumentScanner({
+      videoEl: document.getElementById("ms-camera-video"),
+      cameraBoxEl: document.getElementById("ms-camera-box"),
+      pagesGridEl: document.getElementById("ms-pages-grid"),
+      pageCountEl: document.getElementById("ms-page-count"),
+      enhanceCheckboxEl: document.getElementById("ms-enhance-cb"),
+    });
+    document.getElementById("ms-file-input").addEventListener("change", async (e) => { await mScanner.addImageFiles(e.target.files); e.target.value = ""; });
+
+    function saveServerUrl() {
+      localStorage.setItem("sass_server_url", document.getElementById("m-server-url").value.trim());
+      SASS.toast("Server URL updated!", "success");
+      bootMobile();
+    }
+
+    function setAuthRole(role) {
+      authRole = role;
+      const isStu = role === "student";
+      document.getElementById("m-role-stu").className = isStu ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+      document.getElementById("m-role-fac").className = !isStu ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+      document.getElementById("m-id-label").textContent = isStu ? "Roll Number or Email" : "Faculty ID or Email";
+      document.getElementById("mr-code-label").textContent = isStu ? "Roll Number" : "Faculty ID";
+      document.getElementById("mr-student-fields").style.display = isStu ? "block" : "none";
+      document.getElementById("mr-faculty-fields").style.display = isStu ? "none" : "block";
+    }
+    function setAuthMode(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("m-mode-login").classList.toggle("active", isLogin);
+      document.getElementById("m-mode-reg").classList.toggle("active", !isLogin);
+      document.getElementById("m-login-form").style.display = isLogin ? "block" : "none";
+      document.getElementById("m-register-form").style.display = isLogin ? "none" : "block";
+    }
+
+    function toggleMobileRegManualSection() {
+      const sel = document.getElementById("mr-section"), inp = document.getElementById("mr-manual-section");
+      if (!sel || !inp) return;
+      const isM = sel.value === "__MANUAL__";
+      inp.style.display = isM ? "block" : "none"; inp.required = isM;
+    }
+
+    function wireCatalogs() {
+      SASS.wireAcademicSelects(CATALOG, document.getElementById("mr-dept"), document.getElementById("mr-branch"), document.getElementById("mr-year"), { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" });
+      SASS.wireAcademicSelects(CATALOG, document.getElementById("mf-dept"), document.getElementById("mf-branch"), document.getElementById("mf-year"), { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" });
+    }
+    wireCatalogs();
+
+    async function performMobileLogin(role, identifier, password) {
+      try { const res = await SASS.api(`/api/${role}/login`, { method: "POST", body: { identifier, password } }); if (res.token) SASS.setToken(res.token); SASS.toast("Signed in!", "success"); await bootMobile(); }
+      catch (err) { SASS.toast(err.message, "error"); }
+    }
+    document.getElementById("m-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); await performMobileLogin(authRole, document.getElementById("m-identifier").value, document.getElementById("m-password").value);
+    });
+    document.getElementById("m-register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = { name: document.getElementById("mr-name").value, email: document.getElementById("mr-email").value, password: document.getElementById("mr-password").value, department: document.getElementById("mr-dept").value };
+      if (authRole === "student") { const sv = document.getElementById("mr-section").value; body.roll_number = document.getElementById("mr-code").value; body.branch = document.getElementById("mr-branch").value; body.academic_year = document.getElementById("mr-year").value; body.section = sv === "__MANUAL__" ? document.getElementById("mr-manual-section").value.trim() : sv; }
+      else { body.faculty_code = document.getElementById("mr-code").value; body.designation = document.getElementById("mr-designation").value; }
+      try { const res = await SASS.api(`/api/${authRole}/register`, { method: "POST", body }); if (res.token) SASS.setToken(res.token); SASS.toast("Account created!", "success"); await bootMobile(); }
+      catch (err) { SASS.toast(err.message, "error"); }
+    });
+    async function mobileLogout() { try { await SASS.api("/api/logout", { method: "POST" }); } catch {} SASS.clearAuth(); currentUser = null; await bootMobile(); }
+
+    function switchMobileTab(tab, btn) {
+      document.querySelectorAll(".bottom-tab").forEach((b) => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("m-tab-account").style.display = tab === "account" ? "block" : "none";
+      if (!currentUser) { document.getElementById("m-auth-view").style.display = tab === "account" ? "none" : "block"; return; }
+      if (currentUser.role === "student") {
+        document.getElementById("ms-tab-home").style.display = tab === "home" ? "block" : "none";
+        document.getElementById("ms-tab-scan").style.display = tab === "action" ? "block" : "none";
+        document.getElementById("ms-tab-history").style.display = tab === "records" ? "block" : "none";
+      } else {
+        document.getElementById("mf-tab-home").style.display = tab === "home" ? "block" : "none";
+        document.getElementById("mf-tab-post").style.display = tab === "action" ? "block" : "none";
+        document.getElementById("mf-tab-ai").style.display = tab === "records" ? "block" : "none";
+        if (tab === "records") loadMobileAIResults();
+      }
+    }
+    function switchMobileSubmitMode(mode) {
+      const isScan = mode === "scan";
+      document.getElementById("ms-scan-panel").style.display = isScan ? "block" : "none";
+      document.getElementById("ms-pdf-panel").style.display = isScan ? "none" : "block";
+      document.getElementById("ms-mode-scan-btn").classList.toggle("active", isScan);
+      document.getElementById("ms-mode-pdf-btn").classList.toggle("active", !isScan);
+    }
+    function setStudentFilter(filter, btn) {
+      studentFilter = filter;
+      document.querySelectorAll("#ms-tab-home .chip-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderStudentAssignmentsList();
+    }
+    let mobileReplaceMode = false;
+    function hideMobileDupAlert() { document.getElementById("ms-duplicate-alert").style.display = "none"; }
+    function showMobileDupAlert(msg) { document.getElementById("ms-duplicate-msg").textContent = msg; document.getElementById("ms-duplicate-alert").style.display = "block"; }
+    function clearMobileReupload() { mScanner.clear(); document.getElementById("ms-direct-pdf-input").value = ""; hideMobileDupAlert(); SASS.toast("Cleared! Upload your own original document.", "info"); }
+    function openScanFor(assignId, isReplace = false) {
+      mobileReplaceMode = Boolean(isReplace); hideMobileDupAlert();
+      const sel = document.getElementById("ms-scan-assign");
+      if (![...sel.options].some((o) => Number(o.value) === Number(assignId))) {
+        const a = studentAssignments.find((x) => x.id === assignId);
+        if (a) { const o = document.createElement("option"); o.value = a.id; o.textContent = "Re-upload: " + a.title; sel.appendChild(o); }
+      }
+      sel.value = assignId; switchMobileTab("action", document.querySelector('[data-tab="action"]'));
+    }
+    async function submitMobileScan() {
+      hideMobileDupAlert();
+      const id = document.getElementById("ms-scan-assign").value;
+      if (!id) return SASS.toast("Select an assignment first.", "error");
+      try { const res = await mScanner.submitScannedPages(id, mobileReplaceMode); SASS.toast(res.message, "success"); mobileReplaceMode = false; mScanner.clear(); await loadStudentMobile(); switchMobileTab("records", document.querySelector('[data-tab="records"]')); }
+      catch (err) { if (err.reupload_required || err.duplicate_detected) showMobileDupAlert(err.message); SASS.toast(err.message, "error"); }
+    }
+    async function submitMobileDirectPdf() {
+      hideMobileDupAlert();
+      const id = document.getElementById("ms-scan-assign").value, f = document.getElementById("ms-direct-pdf-input").files[0];
+      if (!id || !f) return SASS.toast("Select assignment and PDF file.", "error");
+      const fd = new FormData(); fd.append("pdf_file", f); if (mobileReplaceMode) fd.append("replace", "true");
+      try { const res = await SASS.api(`/api/student/assignments/${id}/submit`, { method: "POST", body: fd }); SASS.toast(res.message, "success"); mobileReplaceMode = false; document.getElementById("ms-direct-pdf-input").value = ""; await loadStudentMobile(); switchMobileTab("records", document.querySelector('[data-tab="records"]')); }
+      catch (err) { if (err.reupload_required || err.duplicate_detected) showMobileDupAlert(err.message); SASS.toast(err.message, "error"); }
+    }
+    function renderStudentAssignmentsList() {
+      const filtered = studentAssignments.filter((a) => studentFilter === "all" ? true : a.display_state === studentFilter);
+      document.getElementById("ms-assignments-list").innerHTML = filtered.map((a) => {
+        const bCls = a.display_state === "submitted" ? "badge-green" : a.display_state === "pending" ? "badge-yellow" : a.display_state === "missed" ? "badge-red" : "badge-gray";
+        const bTxt = a.display_state === "submitted" ? "Submitted (Verified)" : a.display_state === "pending" ? "Pending Verification" : a.display_state === "missed" ? "Not Submitted (Closed)" : "Not Submitted";
+        return `<div class="m-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${SASS.escapeHtml(a.title)}</strong><span class="badge ${bCls}">${bTxt}</span></div>
+          <div class="muted" style="font-size:0.8rem;">${SASS.escapeHtml(a.subject_name)} &bull; ${SASS.escapeHtml(a.deadline_readable)}</div>
+          <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+            ${a.question_file ? `<a href="${SASS.authUrl('/api/assignments/' + a.id + '/question?download=1')}" class="btn btn-outline btn-sm">Question</a>` : ''}
+            ${a.submission_id ? `<a href="${SASS.authUrl('/api/submissions/' + a.submission_id + '/pdf')}" class="btn btn-accent btn-sm">View PDF</a>${(!a.is_past_deadline && !a.is_verified) ? `<button class="btn btn-outline btn-sm" onclick="openScanFor(${a.id}, true)">Re-upload</button>` : ''}` : !a.is_past_deadline ? `<button class="btn btn-primary btn-sm" onclick="openScanFor(${a.id}, false)">Scan &amp; Submit</button>` : '<span class="badge badge-red">Closed</span>'}
+          </div>
+        </div>`;
+      }).join("") || '<div class="m-card muted">No assignments found.</div>';
+    }
+    async function loadStudentMobile() {
+      const data = await SASS.api("/api/student/assignments");
+      studentAssignments = data.assignments;
+      document.getElementById("ms-profile-name").textContent = `${data.student.name} (${data.student.roll_number})`;
+      document.getElementById("ms-profile-meta").textContent = `${data.student.branch} • ${data.student.academic_year} Sec ${data.student.section}`;
+      document.getElementById("ms-kpi-not-sub").textContent = data.stats.not_submitted;
+      document.getElementById("ms-kpi-pending").textContent = data.stats.pending;
+      document.getElementById("ms-kpi-done").textContent = data.stats.submitted;
+      document.getElementById("ms-kpi-missed").textContent = data.stats.missed;
+      const scanSel = document.getElementById("ms-scan-assign"); scanSel.innerHTML = "";
+      studentAssignments.filter((a) => !a.submission_id && !a.is_past_deadline).forEach((a) => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.title; scanSel.appendChild(o); });
+      renderStudentAssignmentsList();
+      document.getElementById("ms-history-list").innerHTML = studentAssignments.filter((a) => a.submission_id).map((a) => `<div class="m-card"><strong>${SASS.escapeHtml(a.title)}</strong><div class="muted" style="font-size:0.8rem;">${SASS.escapeHtml(a.submitted_readable)}</div></div>`).join("") || '<div class="m-card muted">No submissions yet.</div>';
+    }
+    function switchFacultySubView(view, btn) {
+      document.querySelectorAll("#mf-tab-home .chip-btn").forEach((b) => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("mf-assignments-list").style.display = view === "assignments" ? "block" : "none";
+      document.getElementById("mf-students-list").style.display = view === "students" ? "block" : "none";
+    }
+    let facultyData = null;
+    async function loadFacultyMobile() {
+      const data = await SASS.api("/api/faculty/dashboard");
+      facultyData = data;
+      const s = data.summary;
+      document.getElementById("mf-profile-name").textContent = `${data.faculty.name} (${data.faculty.faculty_code})`;
+      document.getElementById("mf-profile-meta").textContent = data.faculty.department;
+      document.getElementById("mf-kpis").innerHTML = `
+        <div class="mini-kpi"><div class="lbl">Students</div><div class="val">${s.total_students}</div></div>
+        <div class="mini-kpi"><div class="lbl">Submitted</div><div class="val" style="color:var(--success);">${s.submitted_assignments}</div></div>
+        <div class="mini-kpi"><div class="lbl">Pending Verif.</div><div class="val" style="color:var(--warning);">${s.pending_submissions}</div></div>
+        <div class="mini-kpi"><div class="lbl">Not Sub.</div><div class="val" style="color:var(--danger);">${s.not_submitted_submissions}</div></div>
+        <div class="mini-kpi"><div class="lbl">Missed</div><div class="val" style="color:var(--danger);">${s.missed_submissions}</div></div>
+        <div class="mini-kpi"><div class="lbl">AI Flags</div><div class="val" style="color:var(--danger);">${s.flagged_similarity_pairs}</div></div>`;
+      const aiSel = document.getElementById("mf-ai-select"); aiSel.innerHTML = "";
+      document.getElementById("mf-assignments-list").innerHTML = data.assignments.map((a) => {
+        const o = document.createElement("option"); o.value = a.id; o.textContent = `${a.title} (${a.academic_year} Sec ${a.section})`; aiSel.appendChild(o);
+        return `<div class="m-card"><strong>${SASS.escapeHtml(a.title)}</strong><div class="muted" style="font-size:0.8rem;">${a.submitted_count}/${a.target_students} Submitted &bull; ${a.pending_count} Pending &bull; ${a.not_submitted_count} Not Sub.</div><div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="openMobileRoster(${a.id})">Submissions &amp; Grade</button><button class="btn btn-outline btn-sm" onclick="openMobileEditAssignment(${a.id})">Edit</button><button class="btn btn-accent btn-sm" onclick="jumpMobileAI(${a.id})">AI Check</button><a href="${SASS.authUrl('/api/faculty/assignments/' + a.id + '/report?format=excel')}" target="_blank" class="btn btn-outline btn-sm">Excel</a><a href="${SASS.authUrl('/api/faculty/assignments/' + a.id + '/report?format=pdf')}" target="_blank" class="btn btn-outline btn-sm">PDF</a></div></div>`;
+      }).join("");
+      document.getElementById("mf-students-list").innerHTML = data.students.map((st) => `<div class="m-card"><strong>${SASS.escapeHtml(st.roll_number)}</strong> &ndash; ${SASS.escapeHtml(st.name)}<div class="muted" style="font-size:0.8rem;">${SASS.escapeHtml(st.branch)} &bull; ${SASS.escapeHtml(st.academic_year)} Sec ${SASS.escapeHtml(st.section)}</div></div>`).join("");
+    }
+    async function openMobileRoster(id) {
+      const data = await SASS.api(`/api/faculty/assignments/${id}/details`);
+      document.getElementById("m-roster-title").textContent = data.assignment.title;
+      document.getElementById("m-roster-cards").innerHTML = data.roster.map((r) => {
+        const bCls = r.display_status === "submitted" ? "badge-green" : r.display_status === "pending" ? "badge-yellow" : r.display_status === "missed" ? "badge-red" : "badge-gray";
+        const bTxt = r.display_status === "submitted" ? "Submitted (Verified)" : r.display_status === "pending" ? "Pending Verification" : r.display_status === "missed" ? "Not Submitted (Missed)" : "Not Submitted";
+        return `<div class="m-card"><strong>${SASS.escapeHtml(r.roll_number)} &ndash; ${SASS.escapeHtml(r.student_name)}</strong> <span class="badge ${bCls}">${bTxt}</span>${r.marks !== null && r.marks !== undefined ? ` <span class="badge badge-blue">Marks: ${r.marks}/${data.assignment.max_marks}</span>` : ''}
+        ${r.submission_id ? `<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">${!r.is_verified ? `<button class="btn btn-accent btn-sm" onclick="verifyMobileEval(${r.submission_id}, ${id})">Verify</button>` : ''}<input type="number" id="m-marks-${r.submission_id}" value="${r.marks ?? ''}" min="0" max="${data.assignment.max_marks}" step="any" placeholder="/${data.assignment.max_marks}" class="form-control" style="width:76px;" /><input type="text" id="m-rem-${r.submission_id}" value="${SASS.escapeHtml(r.remarks ?? '')}" placeholder="Remarks" class="form-control" style="flex:1;" /><button class="btn btn-primary btn-sm" onclick="saveMobileEval(${r.submission_id}, ${id})">Save</button></div>` : ''}</div>`;
+      }).join("");
+      document.getElementById("m-roster-modal").classList.add("open");
+    }
+    function closeMobileRoster() { document.getElementById("m-roster-modal").classList.remove("open"); }
+    async function verifyMobileEval(subId, assignId) {
+      const m = document.getElementById(`m-marks-${subId}`), r = document.getElementById(`m-rem-${subId}`);
+      try {
+        const res = await SASS.api(`/api/faculty/submissions/${subId}/evaluate`, { method: "POST", body: { verify_only: true, marks: m ? m.value.trim() : "", remarks: r ? r.value.trim() : "" } });
+        SASS.toast(res.message || "Verified!", "success"); await openMobileRoster(assignId); loadFacultyMobile();
+      } catch (err) { SASS.toast(err.message, "error"); }
+    }
+    async function saveMobileEval(subId, assignId) {
+      const m = document.getElementById(`m-marks-${subId}`), r = document.getElementById(`m-rem-${subId}`);
+      const marks = m ? m.value.trim() : "", remarks = r ? r.value.trim() : "";
+      if (marks === "" && remarks === "") { SASS.toast("Please enter marks before clicking Save.", "error"); if (m) m.focus(); return; }
+      try {
+        const res = await SASS.api(`/api/faculty/submissions/${subId}/evaluate`, { method: "POST", body: { marks, remarks } });
+        SASS.toast(res.message || "Marks and remarks saved!", "success"); if (assignId) await openMobileRoster(assignId); loadFacultyMobile();
+      } catch (err) { SASS.toast(err.message, "error"); }
+    }
+    function jumpMobileAI(id) { document.getElementById("mf-ai-select").value = id; switchMobileTab("records", document.querySelector('[data-tab="records"]')); }
+    function downloadMobileSimReport(fmt) { const id = document.getElementById("mf-ai-select").value; if (!id) return SASS.toast("Select an assignment.", "error"); window.open(SASS.authUrl(`/api/faculty/assignments/${id}/report?format=${fmt}&scope=similarity`), "_blank"); }
+    async function runMobileAI() { const id = document.getElementById("mf-ai-select").value; if (!id) return; const res = await SASS.api(`/api/faculty/assignments/${id}/analyze-handwriting`, { method: "POST", body: { threshold: Number(document.getElementById("mf-ai-threshold").value || 75) } }); SASS.toast(res.message, "success"); loadMobileAIResults(); }
+    async function loadMobileAIResults() {
+      const id = document.getElementById("mf-ai-select").value; if (!id) return;
+      const data = await SASS.api(`/api/faculty/assignments/${id}/details`);
+      document.getElementById("mf-ai-results").innerHTML = data.similarity_reports.map((r) => `<div class="m-card"><strong>${SASS.escapeHtml(r.roll_a)} &harr; ${SASS.escapeHtml(r.roll_b)}</strong> <span class="badge ${r.is_flagged ? 'badge-red' : 'badge-green'}">${r.similarity_score}%</span></div>`).join("") || '<div class="m-card muted">No report yet.</div>';
+    }
+    const defD = new Date(Date.now() + 5 * 86400000); defD.setMinutes(defD.getMinutes() - defD.getTimezoneOffset());
+    document.getElementById("mf-deadline").value = defD.toISOString().slice(0, 16);
+    function toggleAllMobileSections() {
+      const cbs = [...document.querySelectorAll('input[name="mf_sections"]')];
+      const all = cbs.every((c) => c.checked);
+      cbs.forEach((c) => { c.checked = !all; });
+    }
+    function addManualMobileSection() {
+      const inp = document.getElementById("mf-manual-section");
+      const tokens = inp.value.split(",").map((s) => s.trim().toUpperCase().replace(/^(SECTION|SEC)\s+/, "")).filter(Boolean);
+      if (!tokens.length) return;
+      const box = document.getElementById("mf-sections-box");
+      tokens.forEach((sec) => {
+        const ex = [...document.querySelectorAll('input[name="mf_sections"]')].find((c) => c.value === sec);
+        if (ex) { ex.checked = true; }
+        else {
+          const chip = document.createElement("span");
+          chip.className = "manual-sec-chip";
+          chip.style.cssText = "display:inline-flex; align-items:center; gap:4px; font-size:0.84rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:2px 6px;";
+          chip.innerHTML = `<label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" name="mf_sections" value="${SASS.escapeHtml(sec)}" checked /> Sec ${SASS.escapeHtml(sec)}</label><button type="button" onclick="this.parentElement.remove()" style="border:none; background:none; color:#b91c1c; font-weight:800; cursor:pointer; padding:0 2px; line-height:1;">&times;</button>`;
+          box.appendChild(chip);
+        }
+      });
+      inp.value = "";
+    }
+    let editingMobileAssignmentId = null;
+    function resetMobileCreateEdit() {
+      editingMobileAssignmentId = null;
+      document.getElementById("mf-create-form").reset();
+      document.querySelectorAll("#mf-sections-box .manual-sec-chip").forEach((el) => el.remove());
+      document.querySelectorAll('input[name="mf_sections"]').forEach((cb, i) => { cb.checked = i === 0; });
+      document.getElementById("mf-form-title").textContent = "Create & Post Assignment";
+      document.getElementById("mf-submit-assign-btn").textContent = "Publish Assignment";
+      document.getElementById("mf-cancel-edit-btn").style.display = "none";
+      document.getElementById("mf-existing-q-info").style.display = "none";
+      SASS.wireAcademicSelects(CATALOG, document.getElementById("mf-dept"), document.getElementById("mf-branch"), document.getElementById("mf-year"), { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" });
+      const dd = new Date(Date.now() + 5 * 86400000); dd.setMinutes(dd.getMinutes() - dd.getTimezoneOffset());
+      document.getElementById("mf-deadline").value = dd.toISOString().slice(0, 16);
+    }
+    function openMobileEditAssignment(assignmentId) {
+      if (!facultyData || !facultyData.assignments) return;
+      const a = facultyData.assignments.find((x) => x.id === assignmentId);
+      if (!a) return;
+      resetMobileCreateEdit();
+      editingMobileAssignmentId = assignmentId;
+      document.getElementById("mf-form-title").textContent = "Edit Assignment";
+      document.getElementById("mf-submit-assign-btn").textContent = "Update Assignment";
+      document.getElementById("mf-cancel-edit-btn").style.display = "inline-flex";
+      document.getElementById("mf-title").value = a.title;
+      document.getElementById("mf-subject").value = a.subject_name;
+      document.getElementById("mf-desc").value = a.description;
+      document.getElementById("mf-marks").value = a.max_marks;
+      document.getElementById("mf-deadline").value = (a.deadline || "").slice(0, 16);
+      SASS.wireAcademicSelects(CATALOG, document.getElementById("mf-dept"), document.getElementById("mf-branch"), document.getElementById("mf-year"), { department: a.department, branch: a.branch, academic_year: a.academic_year });
+      const targetSecs = (a.section || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+      document.querySelectorAll('input[name="mf_sections"]').forEach((cb) => { cb.checked = targetSecs.includes(cb.value); });
+      const known = new Set([...document.querySelectorAll('input[name="mf_sections"]')].map((cb) => cb.value));
+      const extras = targetSecs.filter((s) => !known.has(s));
+      if (extras.length) { document.getElementById("mf-manual-section").value = extras.join(","); addManualMobileSection(); }
+      const qInfo = document.getElementById("mf-existing-q-info");
+      if (a.question_file) { qInfo.textContent = "Current file: " + a.question_file; qInfo.style.display = "block"; }
+      switchMobileTab("action", document.querySelector('[data-tab="action"]'));
+    }
+    document.getElementById("mf-create-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      addManualMobileSection();
+      const checkedSecs = [...document.querySelectorAll('input[name="mf_sections"]:checked')].map((cb) => cb.value);
+      if (checkedSecs.length === 0) return SASS.toast("Select at least one Section.", "error");
+      const fd = new FormData();
+      ["title","subject","desc","dept","branch","year","marks","deadline"].forEach((k) => {
+        const map = { title:"title", subject:"subject_name", desc:"description", dept:"department", branch:"branch", year:"academic_year", marks:"max_marks", deadline:"deadline" };
+        fd.append(map[k], document.getElementById("mf-" + k).value);
+      });
+      checkedSecs.forEach((s) => fd.append("sections", s));
+      const qf = document.getElementById("mf-question-file").files[0]; if (qf) fd.append("question_file", qf);
+      const url = editingMobileAssignmentId ? `/api/faculty/assignments/${editingMobileAssignmentId}` : "/api/faculty/assignments";
+      const method = editingMobileAssignmentId ? "PUT" : "POST";
+      const res = await SASS.api(url, { method, body: fd });
+      SASS.toast(res.message, "success"); resetMobileCreateEdit(); await loadFacultyMobile(); switchMobileTab("home", document.querySelector('[data-tab="home"]'));
+    });
+
+    async function bootMobile() {
+      try {
+        const cat = await SASS.api("/api/catalog");
+        if (cat && cat.catalog) { CATALOG = cat.catalog; wireCatalogs(); }
+      } catch {}
+      try { const me = await SASS.api("/api/me"); currentUser = me.user; document.getElementById("conn-badge").textContent = "Online"; }
+      catch { currentUser = null; document.getElementById("conn-badge").textContent = "Set Server"; }
+      document.getElementById("m-auth-view").style.display = currentUser ? "none" : "block";
+      document.getElementById("m-student-views").style.display = currentUser && currentUser.role === "student" ? "block" : "none";
+      document.getElementById("m-faculty-views").style.display = currentUser && currentUser.role === "faculty" ? "block" : "none";
+      document.getElementById("m-logout-btn").style.display = currentUser ? "block" : "none";
+      if (currentUser && currentUser.role === "student") { await loadStudentMobile(); }
+      else if (currentUser && currentUser.role === "faculty") { document.getElementById("nav-label-2").textContent = "Post"; document.getElementById("nav-label-3").textContent = "AI Check"; await loadFacultyMobile(); }
+    }
+    bootMobile();
+  </script>
+</body>
+</html>

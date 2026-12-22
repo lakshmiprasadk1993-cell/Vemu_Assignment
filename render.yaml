@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: vemu-smart-assignment-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SASS_DB_BACKEND
+        value: firebase
+      - key: SASS_CROSS_SITE_COOKIES
+        value: "1"
+      - key: SASS_SECRET_KEY
+        generateValue: true
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      # Optional: leave blank on free Firebase Spark plan (uses Firestore chunked file storage automatically)
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false

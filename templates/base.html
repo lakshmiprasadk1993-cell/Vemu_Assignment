@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>{% block title %}VEMU Institute of Technology - Smart Assignment Submission System{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+             style="width:42px; height:42px; border-radius:50%; object-fit:cover; background:#fff; padding:2px; border:2px solid #38bdf8;" />
+        <div style="line-height:1.15;">
+          <div style="font-size:1rem; font-weight:800;">VEMU Institute of Technology</div>
+          <div style="font-size:0.74rem; color:#93c5fd; font-weight:600;">Smart Assignment Submission System</div>
+        </div>
+      </a>
+      <div class="nav-links" id="main-nav-links">
+        <a href="/">Home</a>
+        <a href="/mobile">Mobile App</a>
+        {% if user and user.role == 'student' %}
+          <a href="/student/dashboard">Student Dashboard</a>
+          <a href="/logout" onclick="SASS.logout(event)">Logout ({{ user.roll_number }})</a>
+        {% elif user and user.role == 'faculty' %}
+          <a href="/faculty/dashboard">Faculty Dashboard</a>
+          <a href="/logout" onclick="SASS.logout(event)">Logout ({{ user.faculty_code }})</a>
+        {% else %}
+          <a href="/student/login">Student Portal</a>
+          <a href="/faculty/login">Faculty Portal</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  {% block body %}{% endblock %}
+
+  <script src="/static/js/config.js"></script>
+  <script src="/static/js/common.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

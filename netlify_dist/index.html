@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>VEMU Institute of Technology - Smart Assignment Submission System</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+             style="width:42px; height:42px; border-radius:50%; object-fit:cover; background:#fff; padding:2px; border:2px solid #38bdf8;" />
+        <div style="line-height:1.15;">
+          <div style="font-size:1rem; font-weight:800;">VEMU Institute of Technology</div>
+          <div style="font-size:0.74rem; color:#93c5fd; font-weight:600;">Smart Assignment Submission System</div>
+        </div>
+      </a>
+      <div class="nav-links" id="main-nav-links">
+        <a href="/">Home</a>
+        <a href="/mobile">Mobile App</a>
+        
+          <a href="/student/login">Student Portal</a>
+          <a href="/faculty/login">Faculty Portal</a>
+        
+      </div>
+    </div>
+  </nav>
+
+  
+<section class="hero">
+  <div class="container">
+    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap; margin-bottom:14px;">
+      <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+           style="width:76px; height:76px; border-radius:50%; object-fit:cover; background:#fff; padding:4px; box-shadow:0 6px 20px rgba(0,0,0,0.28);" />
+      <div>
+        <div style="font-size:0.88rem; letter-spacing:0.06em; text-transform:uppercase; color:#93c5fd; font-weight:800;">
+          VEMU Institute of Technology &bull; P. Kotha Kota
+        </div>
+        <h1 style="margin:4px 0 0;">Smart Assignment Submission System</h1>
+      </div>
+    </div>
+    <p>
+      Centralized academic platform for targeted assignment distribution by Department, Branch, Academic Year, and Section,
+      mobile document scanning to PDF, automatic deadline enforcement, and AI-assisted handwriting similarity verification.
+    </p>
+    <div class="hero-actions">
+      <a href="/student/login" class="btn btn-primary">Student Portal</a>
+      <a href="/faculty/login" class="btn btn-accent">Faculty Portal</a>
+      <a href="/mobile" class="btn btn-outline" style="background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.3);">
+        Launch Mobile App View
+      </a>
+      <button id="pwa-install-btn" class="btn btn-outline" style="display:none; background:#fff; color:#0f172a;">
+        Install Mobile App (PWA)
+      </button>
+    </div>
+  </div>
+</section>
+
+<main class="container" style="padding-bottom: 48px;">
+  <!-- Modules -->
+  <div class="grid-4">
+    <div class="card">
+      <span class="badge badge-blue">Module 1</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Student Portal</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Branch &amp; section registration, targeted assignment feed, question download, camera scan-to-PDF, and history.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-teal">Module 2</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Faculty Dashboard</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Post assignments with question files &amp; deadlines, monitor submitted/pending/missed counts, grade PDFs.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-green">Module 3</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Deadline Control</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Automatic timestamping, PDF metadata stamping, and strict server-side closure once deadline passes.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-yellow">Module 4</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">AI Handwriting Check</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        OpenCV analysis of slant, stroke width, letter geometry, and spacing to assist faculty review.
+      </p>
+    </div>
+  </div>
+</main>
+
+
+  <script src="/static/js/config.js"></script>
+  <script src="/static/js/common.js"></script>
+  
+<script>
+  let deferredPrompt = null;
+  const installBtn = document.getElementById("pwa-install-btn");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = "inline-flex";
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = "none";
+  });
+</script>
+
+</body>
+</html>

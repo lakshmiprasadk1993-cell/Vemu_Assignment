@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}{{ role|capitalize }} {{ mode|capitalize }} - Smart Assignment System{% endblock %}
+
+{% block body %}
+<main class="container" style="padding: 34px 20px 60px; max-width: 620px;">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <span class="badge {{ 'badge-blue' if role == 'student' else 'badge-teal' }}">{{ role|upper }} PORTAL</span>
+        <h2 style="margin:6px 0 0;">{{ 'Sign In' if mode == 'login' else 'Create Account' }}</h2>
+      </div>
+      <div style="display:flex; gap:8px;">
+        {% if mode == 'login' %}
+          <a href="/{{ role }}/register" class="btn btn-outline btn-sm">New {{ role|capitalize }}? Register</a>
+        {% else %}
+          <a href="/{{ role }}/login" class="btn btn-outline btn-sm">Already Registered? Login</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="auth-error" class="alert alert-danger" style="display:none;"></div>
+
+    {% if mode == 'login' %}
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label">{{ 'Roll Number or Email' if role == 'student' else 'Faculty ID or Email' }}</label>
+          <input type="text" id="identifier" class="form-control" required
+                 placeholder="{{ 'Enter roll number or email' if role == 'student' else 'Enter faculty ID or email' }}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="password" class="form-control" required placeholder="Enter password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Login to {{ role|capitalize }} Dashboard</button>
+      </form>
+
+    {% else %}
+      <form id="register-form">
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" id="name" class="form-control" required placeholder="Enter full name" />
+          </div>
+          {% if role == 'student' %}
+          <div class="form-group">
+            <label class="form-label">Roll Number</label>
+            <input type="text" id="roll_number" class="form-control" required placeholder="Enter roll number" />
+          </div>
+          {% else %}
+          <div class="form-group">
+            <label class="form-label">Faculty ID</label>
+            <input type="text" id="faculty_code" class="form-control" required placeholder="Enter faculty ID" />
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="email" class="form-control" required placeholder="name@institution.edu" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="password" class="form-control" required minlength="4" placeholder="Create password" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Department</label>
+          <select id="department" class="form-control" required></select>
+        </div>
+
+        {% if role == 'student' %}
+        <div class="grid-3" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Branch</label>
+            <select id="branch" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Academic Year</label>
+            <select id="academic_year" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Section</label>
+            <select id="section" class="form-control" required onchange="toggleManualStudentSection()">
+              {% for sec in sections %}
+                <option value="{{ sec }}">Section {{ sec }}</option>
+              {% endfor %}
+              <option value="__MANUAL__">Other (Enter Manually)</option>
+            </select>
+            <input type="text" id="manual-section" class="form-control" style="display:none; margin-top:6px;"
+                   placeholder="Enter section name (e.g., G, H, S1)" />
+          </div>
+        </div>
+        {% else %}
+        <div class="form-group">
+          <label class="form-label">Designation</label>
+          <input type="text" id="designation" class="form-control" value="Assistant Professor" required />
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px;">
+          Register {{ role|capitalize }} Account
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const ROLE = {{ role|tojson }};
+  const MODE = {{ mode|tojson }};
+  const CATALOG = {{ catalog|tojson }};
+
+  function showError(msg) {
+    const box = document.getElementById("auth-error");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  if (MODE === "login") {
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await SASS.api(`/api/${ROLE}/login`, {
+          method: "POST",
+          body: {
+            identifier: document.getElementById("identifier").value,
+            password: document.getElementById("password").value,
+          },
+        });
+        if (res.token) SASS.setToken(res.token);
+        window.location.href = res.redirect;
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  } else {
+    function toggleManualStudentSection() {
+      const sel = document.getElementById("section");
+      const inp = document.getElementById("manual-section");
+      if (!sel || !inp) return;
+      const isManual = sel.value === "__MANUAL__";
+      inp.style.display = isManual ? "block" : "none";
+      inp.required = isManual;
+    }
+
+    const deptEl = document.getElementById("department");
+    if (ROLE === "student") {
+      SASS.wireAcademicSelects(
+        CATALOG,
+        deptEl,
+        document.getElementById("branch"),
+        document.getElementById("academic_year"),
+        { department: "Computer Science and Engineering", branch: "CSE", academic_year: "I Year" }
+      );
+    } else {
+      Object.keys(CATALOG).forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d;
+        deptEl.appendChild(opt);
+      });
+    }
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById("name").value,
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value,
+        department: document.getElementById("department").value,
+      };
+      if (ROLE === "student") {
+        const secVal = document.getElementById("section").value;
+        body.roll_number = document.getElementById("roll_number").value;
+        body.branch = document.getElementById("branch").value;
+        body.academic_year = document.getElementById("academic_year").value;
+        body.section = secVal === "__MANUAL__" ? document.getElementById("manual-section").value.trim() : secVal;
+      } else {
+        body.faculty_code = document.getElementById("faculty_code").value;
+        body.designation = document.getElementById("designation").value;
+      }
+
+      try {
+        const res = await SASS.api(`/api/${ROLE}/register`, { method: "POST", body });
+        if (res.token) SASS.setToken(res.token);
+        window.location.href = res.redirect;
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  }
+</script>
+{% endblock %}

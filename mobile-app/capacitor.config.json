@@ -1,0 +1,12 @@
+{
+  "appId": "edu.vemu.smartassignment",
+  "appName": "SmartAssign",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

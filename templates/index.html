@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}VEMU Institute of Technology - Smart Assignment Submission System{% endblock %}
+
+{% block body %}
+<section class="hero">
+  <div class="container">
+    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap; margin-bottom:14px;">
+      <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+           style="width:76px; height:76px; border-radius:50%; object-fit:cover; background:#fff; padding:4px; box-shadow:0 6px 20px rgba(0,0,0,0.28);" />
+      <div>
+        <div style="font-size:0.88rem; letter-spacing:0.06em; text-transform:uppercase; color:#93c5fd; font-weight:800;">
+          VEMU Institute of Technology &bull; P. Kotha Kota
+        </div>
+        <h1 style="margin:4px 0 0;">Smart Assignment Submission System</h1>
+      </div>
+    </div>
+    <p>
+      Centralized academic platform for targeted assignment distribution by Department, Branch, Academic Year, and Section,
+      mobile document scanning to PDF, automatic deadline enforcement, and AI-assisted handwriting similarity verification.
+    </p>
+    <div class="hero-actions">
+      <a href="/student/login" class="btn btn-primary">Student Portal</a>
+      <a href="/faculty/login" class="btn btn-accent">Faculty Portal</a>
+      <a href="/mobile" class="btn btn-outline" style="background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.3);">
+        Launch Mobile App View
+      </a>
+      <button id="pwa-install-btn" class="btn btn-outline" style="display:none; background:#fff; color:#0f172a;">
+        Install Mobile App (PWA)
+      </button>
+    </div>
+  </div>
+</section>
+
+<main class="container" style="padding-bottom: 48px;">
+  <!-- Modules -->
+  <div class="grid-4">
+    <div class="card">
+      <span class="badge badge-blue">Module 1</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Student Portal</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Branch &amp; section registration, targeted assignment feed, question download, camera scan-to-PDF, and history.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-teal">Module 2</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Faculty Dashboard</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Post assignments with question files &amp; deadlines, monitor submitted/pending/missed counts, grade PDFs.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-green">Module 3</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">Deadline Control</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        Automatic timestamping, PDF metadata stamping, and strict server-side closure once deadline passes.
+      </p>
+    </div>
+    <div class="card">
+      <span class="badge badge-yellow">Module 4</span>
+      <h3 style="margin:10px 0 6px; font-size:1.05rem;">AI Handwriting Check</h3>
+      <p class="muted" style="font-size:0.88rem; margin:0;">
+        OpenCV analysis of slant, stroke width, letter geometry, and spacing to assist faculty review.
+      </p>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let deferredPrompt = null;
+  const installBtn = document.getElementById("pwa-install-btn");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = "inline-flex";
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = "none";
+  });
+</script>
+{% endblock %}

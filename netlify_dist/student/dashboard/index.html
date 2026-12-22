@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Student Dashboard - Smart Assignment System</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <img src="/static/images/vemu_logo.jpg" alt="VEMU Institute of Technology Logo"
+             style="width:42px; height:42px; border-radius:50%; object-fit:cover; background:#fff; padding:2px; border:2px solid #38bdf8;" />
+        <div style="line-height:1.15;">
+          <div style="font-size:1rem; font-weight:800;">VEMU Institute of Technology</div>
+          <div style="font-size:0.74rem; color:#93c5fd; font-weight:600;">Smart Assignment Submission System</div>
+        </div>
+      </a>
+      <div class="nav-links" id="main-nav-links">
+        <a href="/">Home</a>
+        <a href="/mobile">Mobile App</a>
+        
+          <a href="/student/login">Student Portal</a>
+          <a href="/faculty/login">Faculty Portal</a>
+        
+      </div>
+    </div>
+  </nav>
+
+  
+<main class="container" style="padding: 26px 20px 56px;">
+  <!-- Profile Header -->
+  <div class="card" style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <span class="badge badge-blue">STUDENT PORTAL</span>
+      <h2 id="stu-welcome-title" style="margin: 6px 0 4px;">Student Dashboard</h2>
+      <div id="stu-welcome-meta" class="muted" style="font-size: 0.92rem;">
+        
+          Loading student profile...
+        
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a href="/mobile" class="btn btn-outline btn-sm">Open Mobile View</a>
+      <button class="btn btn-primary btn-sm" onclick="loadAssignments()">Refresh Assignments</button>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Assigned to My Section</div>
+      <div class="kpi-value" id="kpi-total">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Not Submitted</div>
+      <div class="kpi-value" style="color: var(--danger);" id="kpi-not-submitted">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Pending Verification</div>
+      <div class="kpi-value" style="color: var(--warning);" id="kpi-pending">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Submitted (Verified)</div>
+      <div class="kpi-value" style="color: var(--success);" id="kpi-submitted">0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Missed / Closed</div>
+      <div class="kpi-value" style="color: var(--danger);" id="kpi-missed">0</div>
+    </div>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="setFilter('all', this)">All Assignments</button>
+    <button class="tab-btn" onclick="setFilter('not_submitted', this)">Not Submitted</button>
+    <button class="tab-btn" onclick="setFilter('pending', this)">Pending Verification</button>
+    <button class="tab-btn" onclick="setFilter('submitted', this)">Submitted</button>
+    <button class="tab-btn" onclick="setFilter('missed', this)">Missed</button>
+  </div>
+
+  <div id="assignments-list" class="grid-2"></div>
+</main>
+
+<!-- Scan & Submit Modal -->
+<div class="modal-backdrop" id="submit-modal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <div>
+        <h3 id="modal-assign-title">Submit Assignment</h3>
+        <div class="muted" id="modal-assign-meta" style="font-size:0.85rem;"></div>
+      </div>
+      <button class="close-btn" onclick="closeSubmitModal()">&times;</button>
+    </div>
+
+    <div class="tabs" style="margin-bottom:14px;">
+      <button type="button" class="tab-btn active" id="mode-scan-btn" onclick="switchSubmitMode('scan')">
+        Scan Handwritten Pages &rarr; PDF
+      </button>
+      <button type="button" class="tab-btn" id="mode-pdf-btn" onclick="switchSubmitMode('pdf')">
+        Upload Existing PDF
+      </button>
+    </div>
+
+    <div id="duplicate-reupload-alert" class="alert alert-danger" style="display:none;">
+      <div id="duplicate-reupload-msg" style="font-weight:700; margin-bottom:8px;"></div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="clearForReupload()">
+        Clear &amp; Re-upload Original Document
+      </button>
+    </div>
+
+    <div id="scan-mode-panel">
+      <div class="alert alert-info" style="font-size:0.86rem;">
+        Scan handwritten answer sheets using your device camera or select photos. Pages are automatically stamped with your Roll Number &amp; timestamp and converted into a multi-page PDF.
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="scanner.startCamera()">Open Live Camera</button>
+        <label class="btn btn-accent btn-sm" style="margin:0; cursor:pointer;">
+          Capture / Upload Photos
+          <input type="file" id="scan-file-input" accept="image/*" capture="environment" multiple style="display:none;" />
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; cursor:pointer;">
+          <input type="checkbox" id="enhance-scan-cb" checked />
+          Enhance Scan Contrast (B&amp;W Document Mode)
+        </label>
+      </div>
+
+      <div class="camera-box" id="camera-box" style="display:none;">
+        <video id="camera-video" autoplay playsinline></video>
+        <div style="padding:10px; display:flex; justify-content:center; gap:10px; background:#1e293b;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="scanner.captureFromCamera()">Capture Page</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="scanner.stopCamera()">Close Camera</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong id="scan-page-count" style="font-size:0.9rem;">0 page(s) ready for PDF</strong>
+        <button type="button" class="btn btn-outline btn-sm" onclick="scanner.clear()">Clear All</button>
+      </div>
+      <div class="scan-pages-grid" id="scan-pages-grid"></div>
+
+      <div style="margin-top:18px; display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-submit-scan" onclick="submitScanned()">
+          Convert to PDF &amp; Submit Assignment
+        </button>
+      </div>
+    </div>
+
+    <div id="pdf-mode-panel" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">Select Answer Sheet PDF (.pdf)</label>
+        <input type="file" id="direct-pdf-input" accept="application/pdf,.pdf" class="form-control" />
+      </div>
+      <div style="margin-top:18px; display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-submit-pdf" onclick="submitDirectPdf()">
+          Submit PDF Assignment
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  <script src="/static/js/config.js"></script>
+  <script src="/static/js/common.js"></script>
+  
+<script src="/static/js/scanner.js"></script>
+<script>
+  let allAssignments = [];
+  let currentFilter = "all";
+  let activeAssignmentId = null;
+  let activeReplaceMode = false;
+
+  const scanner = new DocumentScanner({
+    videoEl: document.getElementById("camera-video"),
+    cameraBoxEl: document.getElementById("camera-box"),
+    pagesGridEl: document.getElementById("scan-pages-grid"),
+    pageCountEl: document.getElementById("scan-page-count"),
+    enhanceCheckboxEl: document.getElementById("enhance-scan-cb"),
+  });
+
+  document.getElementById("scan-file-input").addEventListener("change", async (e) => {
+    await scanner.addImageFiles(e.target.files);
+    e.target.value = "";
+  });
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll(".tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderAssignments();
+  }
+
+  function statusBadge(state) {
+    if (state === "submitted") return '<span class="badge badge-green">Submitted (Verified)</span>';
+    if (state === "pending") return '<span class="badge badge-yellow">Pending Verification</span>';
+    if (state === "missed") return '<span class="badge badge-red">Not Submitted (Closed)</span>';
+    return '<span class="badge badge-gray">Not Submitted</span>';
+  }
+
+  function renderAssignments() {
+    const listEl = document.getElementById("assignments-list");
+    const filtered = allAssignments.filter((a) => {
+      if (currentFilter === "all") return true;
+      return a.display_state === currentFilter;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><p class="muted" style="margin:0;">No assignments found in this category for your branch and section.</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((a) => {
+        const questionBtn = a.question_file
+          ? `<a href="${SASS.authUrl('/api/assignments/' + a.id + '/question?download=1')}" class="btn btn-outline btn-sm">Download Question</a>`
+          : "";
+        let actionBtn = "";
+        if (a.submission_id) {
+          actionBtn = `<a href="${SASS.authUrl('/api/submissions/' + a.submission_id + '/pdf')}" target="_blank" class="btn btn-accent btn-sm">View Uploaded PDF (${a.page_count}p)</a>`;
+          if (!a.is_past_deadline && !a.is_verified) {
+            actionBtn += ` <button class="btn btn-outline btn-sm" onclick="openSubmitModal(${a.id}, true)">Re-upload Answer</button>`;
+          }
+        } else if (!a.is_past_deadline) {
+          actionBtn = `<button class="btn btn-primary btn-sm" onclick="openSubmitModal(${a.id}, false)">Scan &amp; Submit Answer</button>`;
+        } else {
+          actionBtn = `<button class="btn btn-outline btn-sm" disabled>Not Submitted (Closed)</button>`;
+        }
+
+        const evalBox = a.submission_id
+          ? `<div class="alert ${a.is_verified ? 'alert-success' : 'alert-warning'}" style="margin-top:12px; margin-bottom:0; font-size:0.85rem;">
+               <strong>${a.is_verified ? 'Verified &amp; Submitted:' : 'Uploaded (Pending Faculty Verification):'}</strong> ${SASS.escapeHtml(a.submitted_readable)}
+               ${a.marks !== null ? `<br/><strong>Marks:</strong> ${a.marks} / ${a.max_marks}` : ""}
+               ${a.remarks ? `<br/><strong>Faculty Remarks:</strong> ${SASS.escapeHtml(a.remarks)}` : ""}
+             </div>`
+          : "";
+
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+              <div>
+                <div class="muted" style="font-size:0.8rem; font-weight:700;">${SASS.escapeHtml(a.subject_name)}</div>
+                <h3 style="margin:2px 0 0; font-size:1.1rem;">${SASS.escapeHtml(a.title)}</h3>
+              </div>
+              ${statusBadge(a.display_state)}
+            </div>
+            <p class="muted" style="font-size:0.9rem; margin:8px 0 12px;">${SASS.escapeHtml(a.description)}</p>
+            <div style="font-size:0.84rem; color:#334155; margin-bottom:12px;">
+              <div><strong>Faculty:</strong> ${SASS.escapeHtml(a.faculty_name)}</div>
+              <div><strong>Target:</strong> ${SASS.escapeHtml(a.academic_year)} &ndash; Sec ${SASS.escapeHtml(a.section)} (${SASS.escapeHtml(a.branch)})</div>
+              <div><strong>Deadline:</strong> <span style="color:${a.is_past_deadline ? 'var(--danger)' : 'var(--primary-dark)'}; font-weight:700;">${SASS.escapeHtml(a.deadline_readable)}</span></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${questionBtn}
+              ${actionBtn}
+            </div>
+            ${evalBox}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  async function loadAssignments() {
+    try {
+      const data = await SASS.api("/api/student/assignments");
+      if (data.student) {
+        const st = data.student;
+        document.getElementById("stu-welcome-title").textContent = `Welcome, ${st.name} (${st.roll_number})`;
+        document.getElementById("stu-welcome-meta").innerHTML =
+          `<strong>Department:</strong> ${SASS.escapeHtml(st.department)} &bull; ` +
+          `<strong>Branch:</strong> ${SASS.escapeHtml(st.branch)} &bull; ` +
+          `<strong>Year:</strong> ${SASS.escapeHtml(st.academic_year)} &bull; ` +
+          `<strong>Section:</strong> ${SASS.escapeHtml(st.section)}`;
+      }
+      allAssignments = data.assignments;
+      document.getElementById("kpi-total").textContent = data.stats.total;
+      document.getElementById("kpi-not-submitted").textContent = data.stats.not_submitted;
+      document.getElementById("kpi-pending").textContent = data.stats.pending;
+      document.getElementById("kpi-submitted").textContent = data.stats.submitted;
+      document.getElementById("kpi-missed").textContent = data.stats.missed;
+      renderAssignments();
+    } catch (err) {
+      if (err.status === 401) {
+        window.location.href = "/student/login";
+        return;
+      }
+      SASS.toast(err.message, "error");
+    }
+  }
+
+  function hideDuplicateAlert() {
+    document.getElementById("duplicate-reupload-alert").style.display = "none";
+  }
+
+  function showDuplicateAlert(msg) {
+    document.getElementById("duplicate-reupload-msg").textContent = msg;
+    document.getElementById("duplicate-reupload-alert").style.display = "block";
+  }
+
+  function clearForReupload() {
+    scanner.clear();
+    document.getElementById("direct-pdf-input").value = "";
+    hideDuplicateAlert();
+    SASS.toast("Cleared! Please upload your own original document.", "info");
+  }
+
+  function openSubmitModal(assignId, isReplace = false) {
+    const a = allAssignments.find((x) => x.id === assignId);
+    if (!a) return;
+    activeAssignmentId = assignId;
+    activeReplaceMode = Boolean(isReplace);
+    document.getElementById("modal-assign-title").textContent = (isReplace ? "Re-upload: " : "") + a.title;
+    document.getElementById("modal-assign-meta").textContent = `${a.subject_name} • Deadline: ${a.deadline_readable}`;
+    document.getElementById("direct-pdf-input").value = "";
+    hideDuplicateAlert();
+    scanner.clear();
+    switchSubmitMode("scan");
+    document.getElementById("submit-modal").classList.add("open");
+  }
+
+  function closeSubmitModal() {
+    scanner.stopCamera();
+    document.getElementById("submit-modal").classList.remove("open");
+  }
+
+  function switchSubmitMode(mode) {
+    const isScan = mode === "scan";
+    document.getElementById("scan-mode-panel").style.display = isScan ? "block" : "none";
+    document.getElementById("pdf-mode-panel").style.display = isScan ? "none" : "block";
+    document.getElementById("mode-scan-btn").classList.toggle("active", isScan);
+    document.getElementById("mode-pdf-btn").classList.toggle("active", !isScan);
+    if (!isScan) scanner.stopCamera();
+  }
+
+  async function submitScanned() {
+    hideDuplicateAlert();
+    const btn = document.getElementById("btn-submit-scan");
+    btn.disabled = true;
+    btn.textContent = "Generating PDF & Analyzing...";
+    try {
+      const res = await scanner.submitScannedPages(activeAssignmentId, activeReplaceMode);
+      SASS.toast(res.message, "success");
+      closeSubmitModal();
+      loadAssignments();
+    } catch (err) {
+      if (err.reupload_required || err.duplicate_detected) {
+        showDuplicateAlert(err.message);
+      }
+      SASS.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Convert to PDF & Submit Assignment";
+    }
+  }
+
+  async function submitDirectPdf() {
+    hideDuplicateAlert();
+    const fileInput = document.getElementById("direct-pdf-input");
+    if (!fileInput.files || !fileInput.files[0]) {
+      SASS.toast("Select a PDF file first.", "error");
+      return;
+    }
+    const btn = document.getElementById("btn-submit-pdf");
+    btn.disabled = true;
+    btn.textContent = "Uploading & Analyzing...";
+    try {
+      const formData = new FormData();
+      formData.append("pdf_file", fileInput.files[0]);
+      if (activeReplaceMode) formData.append("replace", "true");
+      const res = await SASS.api(`/api/student/assignments/${activeAssignmentId}/submit`, {
+        method: "POST",
+        body: formData,
+      });
+      SASS.toast(res.message, "success");
+      fileInput.value = "";
+      closeSubmitModal();
+      loadAssignments();
+    } catch (err) {
+      if (err.reupload_required || err.duplicate_detected) {
+        showDuplicateAlert(err.message);
+      }
+      SASS.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Submit PDF Assignment";
+    }
+  }
+
+  loadAssignments();
+</script>
+
+</body>
+</html>
