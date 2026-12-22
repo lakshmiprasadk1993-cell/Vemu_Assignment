@@ -1,15 +1,10 @@
 [build]
   publish = "netlify_dist"
-  command = "python build_netlify.py"
 
-[build.environment]
-  PYTHON_VERSION = "3.11"
-
-# After deploying the Python Flask backend on Render, replace YOUR-RENDER-BACKEND
-# with your real Render URL (e.g. https://vemu-smart-assignment-api.onrender.com)
+# Same-origin proxy alias to your Render Flask backend
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-RENDER-BACKEND.onrender.com/api/:splat"
+  to = "https://vemu-assignment.onrender.com/api/:splat"
   status = 200
   force = true
 
