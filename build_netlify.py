@@ -42,9 +42,11 @@ def build_netlify_bundle(output_dir=DIST_DIR, api_base_override=None):
         ("mobile/index.html", "mobile.html", {"user": None, "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("student/login/index.html", "auth.html", {"mode": "login", "role": "student", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("student/register/index.html", "auth.html", {"mode": "register", "role": "student", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
+        ("student/forgot-password/index.html", "auth.html", {"mode": "forgot", "role": "student", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("student/dashboard/index.html", "student_dashboard.html", {"user": None, "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("faculty/login/index.html", "auth.html", {"mode": "login", "role": "faculty", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("faculty/register/index.html", "auth.html", {"mode": "register", "role": "faculty", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
+        ("faculty/forgot-password/index.html", "auth.html", {"mode": "forgot", "role": "faculty", "catalog": ACADEMIC_CATALOG, "sections": SECTIONS}),
         ("faculty/dashboard/index.html", "faculty_dashboard.html", {"user": None, "catalog": ACADEMIC_CATALOG, "sections": SECTIONS, "flag_threshold": SIMILARITY_FLAG_THRESHOLD}),
     ]
 

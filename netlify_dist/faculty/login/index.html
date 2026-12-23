@@ -49,6 +49,7 @@
     </div>
 
     <div id="auth-error" class="alert alert-danger" style="display:none;"></div>
+    <div id="auth-success" class="alert alert-success" style="display:none;"></div>
 
     
       <form id="login-form">
@@ -58,7 +59,10 @@
                  placeholder="Enter faculty ID or email" />
         </div>
         <div class="form-group">
-          <label class="form-label">Password</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Password</label>
+            <a href="/faculty/forgot-password" style="font-size:0.84rem; font-weight:600;">Forgot Password?</a>
+          </div>
           <input type="password" id="password" class="form-control" required placeholder="Enter password" />
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;">Login to Faculty Dashboard</button>
@@ -78,7 +82,17 @@
   const CATALOG = {"Bachelor of Business Administration(BBA)": {"BBA": ["I BBA", "II BBA", "III BBA"]}, "Civil Engineering (CE)": {"CE": ["I Year", "II Year", "III Year", "IV Year"]}, "Computer Applications(BCA)(MCA)": {"BCA": ["I BCA", "II BCA", "III BCA"], "MCA": ["I MCA", "II MCA"]}, "Computer Science and Engineering": {"AI": ["I Year", "II Year", "III Year", "IV Year"], "AI\u0026DS": ["I Year", "II Year", "III Year", "IV Year"], "AI\u0026ML": ["I Year", "II Year", "III Year", "IV Year"], "CSE": ["I Year", "II Year", "III Year", "IV Year"], "CSIT": ["I Year", "II Year", "III Year", "IV Year"]}, "Electrical and Electronics Engineering (EEE)": {"EEE": ["I Year", "II Year", "III Year", "IV Year"]}, "Electronics and Communication Engineering (ECE)": {"ECE": ["I Year", "II Year", "III Year", "IV Year"]}, "Master of Business Administration (MBA)": {"MBA": ["I MBA", "II MBA"]}, "Mechanical Engineering (ME)": {"ME": ["I Year", "II Year", "III Year", "IV Year"]}};
 
   function showError(msg) {
+    const ok = document.getElementById("auth-success");
+    if (ok) ok.style.display = "none";
     const box = document.getElementById("auth-error");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function showSuccess(msg) {
+    const err = document.getElementById("auth-error");
+    if (err) err.style.display = "none";
+    const box = document.getElementById("auth-success");
     box.textContent = msg;
     box.style.display = "block";
   }
@@ -98,6 +112,34 @@
         window.location.href = res.redirect;
       } catch (err) {
         showError(err.message);
+      }
+    });
+  } else if (MODE === "forgot") {
+    document.getElementById("forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("reset_code").value.trim();
+      const email = document.getElementById("reset_email").value.trim();
+      const newPassword = document.getElementById("new_password").value;
+      const confirmPassword = document.getElementById("confirm_password").value;
+      if (newPassword !== confirmPassword) {
+        showError("New password and confirm password do not match.");
+        return;
+      }
+      const body = { email, new_password: newPassword, confirm_password: confirmPassword };
+      if (ROLE === "student") body.roll_number = code;
+      else body.faculty_code = code;
+
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = "Resetting..."; }
+      try {
+        const res = await SASS.api(`/api/${ROLE}/forgot-password`, { method: "POST", body });
+        showSuccess(res.message || "Password reset successfully! Redirecting to login...");
+        e.target.reset();
+        setTimeout(() => { window.location.href = res.redirect || `/${ROLE}/login`; }, 1500);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Reset Password"; }
       }
     });
   } else {

@@ -161,6 +161,30 @@ class SQLiteStore:
             ).fetchone()
             return dict(row) if row else None
 
+    def find_student_for_reset(self, roll_number, email):
+        with db_session() as conn:
+            row = conn.execute(
+                "SELECT id, name, roll_number, email FROM students WHERE upper(roll_number) = upper(?) AND lower(email) = lower(?)",
+                (roll_number, email),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def find_faculty_for_reset(self, faculty_code, email):
+        with db_session() as conn:
+            row = conn.execute(
+                "SELECT id, name, faculty_code, email FROM faculty WHERE upper(faculty_code) = upper(?) AND lower(email) = lower(?)",
+                (faculty_code, email),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def update_student_password(self, student_id, password_hash):
+        with db_session() as conn:
+            conn.execute("UPDATE students SET password_hash = ? WHERE id = ?", (password_hash, student_id))
+
+    def update_faculty_password(self, faculty_id, password_hash):
+        with db_session() as conn:
+            conn.execute("UPDATE faculty SET password_hash = ? WHERE id = ?", (password_hash, faculty_id))
+
     # ---- Student Assignments ----
     def list_student_assignments_joined(self, student):
         with db_session() as conn:
@@ -838,6 +862,24 @@ class FirebaseStore:
         if row:
             return row
         return self._query_one("faculty", "faculty_code", identifier.upper())
+
+    def find_student_for_reset(self, roll_number, email):
+        row = self._query_one("students", "roll_number", roll_number.upper())
+        if row and str(row.get("email", "")).strip().lower() == email.strip().lower():
+            return row
+        return None
+
+    def find_faculty_for_reset(self, faculty_code, email):
+        row = self._query_one("faculty", "faculty_code", faculty_code.upper())
+        if row and str(row.get("email", "")).strip().lower() == email.strip().lower():
+            return row
+        return None
+
+    def update_student_password(self, student_id, password_hash):
+        self.db.collection("students").document(str(student_id)).update({"password_hash": password_hash})
+
+    def update_faculty_password(self, faculty_id, password_hash):
+        self.db.collection("faculty").document(str(faculty_id)).update({"password_hash": password_hash})
 
     # ---- Student Assignments ----
     def list_student_assignments_joined(self, student):

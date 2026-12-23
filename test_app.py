@@ -759,9 +759,54 @@ class SmartAssignmentTests(unittest.TestCase):
 
         target_n, verified_n, pending_n, flagged_n = fb.get_assignment_metrics(fb.get_assignment(aid, fid), ["A", "B"])
         self.assertEqual((target_n, verified_n, pending_n, flagged_n), (1, 1, 0, 0))
+        self.assertIsNotNone(fb.find_student_for_reset("24mca002", "PRIYA@vemu.edu"))
+        self.assertIsNone(fb.find_student_for_reset("24mca002", "wrong@vemu.edu"))
+        fb.update_student_password(sid, "new_hash")
+        self.assertEqual(fb.find_student_by_identifier("24MCA002")["password_hash"], "new_hash")
+        self.assertIsNotNone(fb.find_faculty_for_reset("fac001", "VLP@vemu.edu"))
+        fb.update_faculty_password(fid, "new_fac_hash")
+        self.assertEqual(fb.find_faculty_by_identifier("FAC001")["password_hash"], "new_fac_hash")
         deleted = fb.delete_assignment(aid, fid)
         self.assertIsNotNone(deleted)
         self.assertEqual(deleted[1], ["sub_1.pdf"])
+
+    def test_15_forgot_password_student_and_faculty(self):
+        c = app.test_client()
+        self.assertEqual(c.get("/student/forgot-password").status_code, 200)
+        self.assertEqual(c.get("/faculty/forgot-password").status_code, 200)
+        self.assertIn(b"Forgot Password?", c.get("/student/login").data)
+        self.assertIn(b"Forgot Password?", c.get("/faculty/login").data)
+
+        # Validation errors
+        self.assertEqual(
+            c.post("/api/student/forgot-password", json={"roll_number": "24MCA001", "email": "aarav@vemu.edu", "new_password": "123", "confirm_password": "123"}).status_code,
+            400,
+        )
+        self.assertEqual(
+            c.post("/api/student/forgot-password", json={"roll_number": "24MCA001", "email": "aarav@vemu.edu", "new_password": "pass1", "confirm_password": "pass2"}).status_code,
+            400,
+        )
+        # Wrong email for student rejected
+        self.assertEqual(
+            c.post("/api/student/forgot-password", json={"roll_number": "24MCA001", "email": "wrong@vemu.edu", "new_password": "newpass1", "confirm_password": "newpass1"}).status_code,
+            404,
+        )
+        # Valid student password reset
+        sr = c.post("/api/student/forgot-password", json={"roll_number": "24mca001", "email": "AARAV@vemu.edu", "new_password": "newstu123", "confirm_password": "newstu123"})
+        self.assertEqual(sr.status_code, 200, sr.get_data(as_text=True))
+        self.assertEqual(c.post("/api/student/login", json={"identifier": "24MCA001", "password": "student123"}).status_code, 401)
+        self.assertEqual(c.post("/api/student/login", json={"identifier": "24MCA001", "password": "newstu123"}).status_code, 200)
+
+        # Wrong email for faculty rejected
+        self.assertEqual(
+            c.post("/api/faculty/forgot-password", json={"faculty_code": "FAC001", "email": "wrong@vemu.edu", "new_password": "newfac123", "confirm_password": "newfac123"}).status_code,
+            404,
+        )
+        # Valid faculty password reset
+        fr = c.post("/api/faculty/forgot-password", json={"faculty_code": "fac001", "email": "vlakshmiprasad@vemu.edu", "new_password": "newfac123", "confirm_password": "newfac123"})
+        self.assertEqual(fr.status_code, 200, fr.get_data(as_text=True))
+        self.assertEqual(c.post("/api/faculty/login", json={"identifier": "FAC001", "password": "faculty123"}).status_code, 401)
+        self.assertEqual(c.post("/api/faculty/login", json={"identifier": "FAC001", "password": "newfac123"}).status_code, 200)
 
 
 if __name__ == "__main__":

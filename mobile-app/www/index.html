@@ -94,10 +94,22 @@
               <input type="text" id="m-identifier" class="form-control" required placeholder="Enter roll number or email" />
             </div>
             <div class="form-group">
-              <label class="form-label">Password</label>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <label class="form-label" style="margin:0;">Password</label>
+                <button type="button" onclick="setAuthMode('forgot')" style="border:none; background:none; color:#1d4ed8; font-size:0.8rem; font-weight:700; cursor:pointer; padding:0;">Forgot Password?</button>
+              </div>
               <input type="password" id="m-password" class="form-control" required placeholder="Password" />
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+          </form>
+
+          <form id="m-forgot-form" style="display:none;">
+            <div class="form-group"><label class="form-label" id="mf-reset-code-label">Roll Number</label><input type="text" id="mf-reset-code" class="form-control" required placeholder="Enter registered roll number" /></div>
+            <div class="form-group"><label class="form-label">Registered Email Address</label><input type="email" id="mf-reset-email" class="form-control" required placeholder="Enter registered email" /></div>
+            <div class="form-group"><label class="form-label">New Password</label><input type="password" id="mf-reset-password" class="form-control" required minlength="4" placeholder="Enter new password" /></div>
+            <div class="form-group"><label class="form-label">Confirm New Password</label><input type="password" id="mf-reset-confirm" class="form-control" required minlength="4" placeholder="Re-enter new password" /></div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Reset Password</button>
+            <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px;" onclick="setAuthMode('login')">Back to Sign In</button>
           </form>
 
           <form id="m-register-form" style="display:none;">
@@ -366,15 +378,19 @@
       document.getElementById("m-role-fac").className = !isStu ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
       document.getElementById("m-id-label").textContent = isStu ? "Roll Number or Email" : "Faculty ID or Email";
       document.getElementById("mr-code-label").textContent = isStu ? "Roll Number" : "Faculty ID";
+      const rLbl = document.getElementById("mf-reset-code-label"), rInp = document.getElementById("mf-reset-code");
+      if (rLbl) rLbl.textContent = isStu ? "Roll Number" : "Faculty ID";
+      if (rInp) rInp.placeholder = isStu ? "Enter registered roll number" : "Enter registered faculty ID";
       document.getElementById("mr-student-fields").style.display = isStu ? "block" : "none";
       document.getElementById("mr-faculty-fields").style.display = isStu ? "none" : "block";
     }
     function setAuthMode(mode) {
-      const isLogin = mode === "login";
+      const isLogin = mode === "login", isReg = mode === "register", isForgot = mode === "forgot";
       document.getElementById("m-mode-login").classList.toggle("active", isLogin);
-      document.getElementById("m-mode-reg").classList.toggle("active", !isLogin);
+      document.getElementById("m-mode-reg").classList.toggle("active", isReg);
       document.getElementById("m-login-form").style.display = isLogin ? "block" : "none";
-      document.getElementById("m-register-form").style.display = isLogin ? "none" : "block";
+      document.getElementById("m-register-form").style.display = isReg ? "block" : "none";
+      const fg = document.getElementById("m-forgot-form"); if (fg) fg.style.display = isForgot ? "block" : "none";
     }
 
     function toggleMobileRegManualSection() {
@@ -396,6 +412,19 @@
     }
     document.getElementById("m-login-form").addEventListener("submit", async (e) => {
       e.preventDefault(); await performMobileLogin(authRole, document.getElementById("m-identifier").value, document.getElementById("m-password").value);
+    });
+    document.getElementById("m-forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("mf-reset-code").value.trim(), email = document.getElementById("mf-reset-email").value.trim();
+      const np = document.getElementById("mf-reset-password").value, cp = document.getElementById("mf-reset-confirm").value;
+      if (np !== cp) return SASS.toast("Passwords do not match.", "error");
+      const body = { email, new_password: np, confirm_password: cp };
+      if (authRole === "student") body.roll_number = code; else body.faculty_code = code;
+      try {
+        const res = await SASS.api(`/api/${authRole}/forgot-password`, { method: "POST", body });
+        SASS.toast(res.message || "Password reset!", "success"); e.target.reset();
+        document.getElementById("m-identifier").value = code; setAuthMode("login");
+      } catch (err) { SASS.toast(err.message, "error"); }
     });
     document.getElementById("m-register-form").addEventListener("submit", async (e) => {
       e.preventDefault();

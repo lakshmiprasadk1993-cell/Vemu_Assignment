@@ -292,6 +292,28 @@ def faculty_login_page():
     )
 
 
+@app.route("/student/forgot-password")
+def student_forgot_password_page():
+    return render_template(
+        "auth.html",
+        mode="forgot",
+        role="student",
+        catalog=ACADEMIC_CATALOG,
+        sections=SECTIONS,
+    )
+
+
+@app.route("/faculty/forgot-password")
+def faculty_forgot_password_page():
+    return render_template(
+        "auth.html",
+        mode="forgot",
+        role="faculty",
+        catalog=ACADEMIC_CATALOG,
+        sections=SECTIONS,
+    )
+
+
 @app.route("/student/dashboard")
 @login_required("student")
 def student_dashboard_page():
@@ -496,6 +518,60 @@ def api_faculty_login():
         "redirect": "/faculty/dashboard",
         "token": generate_auth_token("faculty", fac["id"]),
         "user": user,
+    })
+
+
+@app.route("/api/student/forgot-password", methods=["POST"])
+def api_student_forgot_password():
+    data = request.get_json(silent=True) or request.form
+    roll_number = str(data.get("roll_number", "")).strip().upper()
+    email = str(data.get("email", "")).strip().lower()
+    new_password = str(data.get("new_password", ""))
+    confirm_password = data.get("confirm_password")
+
+    if not roll_number or not email or not new_password:
+        return jsonify({"error": "Roll number, registered email, and new password are required."}), 400
+    if len(new_password) < 4:
+        return jsonify({"error": "New password must be at least 4 characters."}), 400
+    if confirm_password is not None and str(confirm_password) != new_password:
+        return jsonify({"error": "New password and confirm password do not match."}), 400
+
+    student = store.find_student_for_reset(roll_number, email)
+    if not student:
+        return jsonify({"error": "No student account matches that Roll Number and registered Email."}), 404
+
+    store.update_student_password(student["id"], generate_password_hash(new_password))
+    return jsonify({
+        "ok": True,
+        "redirect": "/student/login",
+        "message": "Password reset successfully! You can now sign in with your new password.",
+    })
+
+
+@app.route("/api/faculty/forgot-password", methods=["POST"])
+def api_faculty_forgot_password():
+    data = request.get_json(silent=True) or request.form
+    faculty_code = str(data.get("faculty_code", "")).strip().upper()
+    email = str(data.get("email", "")).strip().lower()
+    new_password = str(data.get("new_password", ""))
+    confirm_password = data.get("confirm_password")
+
+    if not faculty_code or not email or not new_password:
+        return jsonify({"error": "Faculty ID, registered email, and new password are required."}), 400
+    if len(new_password) < 4:
+        return jsonify({"error": "New password must be at least 4 characters."}), 400
+    if confirm_password is not None and str(confirm_password) != new_password:
+        return jsonify({"error": "New password and confirm password do not match."}), 400
+
+    fac = store.find_faculty_for_reset(faculty_code, email)
+    if not fac:
+        return jsonify({"error": "No faculty account matches that Faculty ID and registered Email."}), 404
+
+    store.update_faculty_password(fac["id"], generate_password_hash(new_password))
+    return jsonify({
+        "ok": True,
+        "redirect": "/faculty/login",
+        "message": "Password reset successfully! You can now sign in with your new password.",
     })
 
 

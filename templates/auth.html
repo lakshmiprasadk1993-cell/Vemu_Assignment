@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ role|capitalize }} {{ mode|capitalize }} - Smart Assignment System{% endblock %}
+{% block title %}{{ role|capitalize }} {{ 'Reset Password' if mode == 'forgot' else mode|capitalize }} - Smart Assignment System{% endblock %}
 
 {% block body %}
 <main class="container" style="padding: 34px 20px 60px; max-width: 620px;">
@@ -7,11 +7,13 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
       <div>
         <span class="badge {{ 'badge-blue' if role == 'student' else 'badge-teal' }}">{{ role|upper }} PORTAL</span>
-        <h2 style="margin:6px 0 0;">{{ 'Sign In' if mode == 'login' else 'Create Account' }}</h2>
+        <h2 style="margin:6px 0 0;">{{ 'Sign In' if mode == 'login' else ('Reset Password' if mode == 'forgot' else 'Create Account') }}</h2>
       </div>
       <div style="display:flex; gap:8px;">
         {% if mode == 'login' %}
           <a href="/{{ role }}/register" class="btn btn-outline btn-sm">New {{ role|capitalize }}? Register</a>
+        {% elif mode == 'forgot' %}
+          <a href="/{{ role }}/login" class="btn btn-outline btn-sm">Back to Login</a>
         {% else %}
           <a href="/{{ role }}/login" class="btn btn-outline btn-sm">Already Registered? Login</a>
         {% endif %}
@@ -19,6 +21,7 @@
     </div>
 
     <div id="auth-error" class="alert alert-danger" style="display:none;"></div>
+    <div id="auth-success" class="alert alert-success" style="display:none;"></div>
 
     {% if mode == 'login' %}
       <form id="login-form">
@@ -28,11 +31,44 @@
                  placeholder="{{ 'Enter roll number or email' if role == 'student' else 'Enter faculty ID or email' }}" />
         </div>
         <div class="form-group">
-          <label class="form-label">Password</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Password</label>
+            <a href="/{{ role }}/forgot-password" style="font-size:0.84rem; font-weight:600;">Forgot Password?</a>
+          </div>
           <input type="password" id="password" class="form-control" required placeholder="Enter password" />
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;">Login to {{ role|capitalize }} Dashboard</button>
       </form>
+
+    {% elif mode == 'forgot' %}
+      <form id="forgot-form">
+        <div class="alert alert-info" style="font-size:0.86rem;">
+          Verify your {{ 'Roll Number' if role == 'student' else 'Faculty ID' }} and registered Email Address to set a new password.
+        </div>
+        <div class="form-group">
+          <label class="form-label">{{ 'Roll Number' if role == 'student' else 'Faculty ID' }}</label>
+          <input type="text" id="reset_code" class="form-control" required
+                 placeholder="{{ 'Enter your registered roll number' if role == 'student' else 'Enter your registered faculty ID' }}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Registered Email Address</label>
+          <input type="email" id="reset_email" class="form-control" required placeholder="Enter your registered email" />
+        </div>
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">New Password</label>
+            <input type="password" id="new_password" class="form-control" required minlength="4" placeholder="Enter new password" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm New Password</label>
+            <input type="password" id="confirm_password" class="form-control" required minlength="4" placeholder="Re-enter new password" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px;">Reset Password</button>
+      </form>
+      <div style="margin-top:14px; text-align:center;">
+        <a href="/{{ role }}/login" style="font-size:0.88rem; font-weight:600;">&larr; Back to {{ role|capitalize }} Sign In</a>
+      </div>
 
     {% else %}
       <form id="register-form">
@@ -115,7 +151,17 @@
   const CATALOG = {{ catalog|tojson }};
 
   function showError(msg) {
+    const ok = document.getElementById("auth-success");
+    if (ok) ok.style.display = "none";
     const box = document.getElementById("auth-error");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function showSuccess(msg) {
+    const err = document.getElementById("auth-error");
+    if (err) err.style.display = "none";
+    const box = document.getElementById("auth-success");
     box.textContent = msg;
     box.style.display = "block";
   }
@@ -135,6 +181,34 @@
         window.location.href = res.redirect;
       } catch (err) {
         showError(err.message);
+      }
+    });
+  } else if (MODE === "forgot") {
+    document.getElementById("forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("reset_code").value.trim();
+      const email = document.getElementById("reset_email").value.trim();
+      const newPassword = document.getElementById("new_password").value;
+      const confirmPassword = document.getElementById("confirm_password").value;
+      if (newPassword !== confirmPassword) {
+        showError("New password and confirm password do not match.");
+        return;
+      }
+      const body = { email, new_password: newPassword, confirm_password: confirmPassword };
+      if (ROLE === "student") body.roll_number = code;
+      else body.faculty_code = code;
+
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = "Resetting..."; }
+      try {
+        const res = await SASS.api(`/api/${ROLE}/forgot-password`, { method: "POST", body });
+        showSuccess(res.message || "Password reset successfully! Redirecting to login...");
+        e.target.reset();
+        setTimeout(() => { window.location.href = res.redirect || `/${ROLE}/login`; }, 1500);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Reset Password"; }
       }
     });
   } else {
