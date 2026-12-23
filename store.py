@@ -4,6 +4,8 @@ import base64
 import json
 import os
 import tempfile
+import threading
+import time
 
 from database import db_session, init_db
 
@@ -588,7 +590,11 @@ class FirebaseStore:
         self.storage_bucket_name = storage_bucket
         self.db = None
         self.bucket = None
+        self.storage_mode = "firestore_chunks"
         self._initialized = False
+        self._cache = {}
+        self._cache_lock = threading.Lock()
+        self._cache_ttl = float(os.environ.get("SASS_CACHE_TTL", "60"))
 
     def init(self):
         if self._initialized:
@@ -610,7 +616,7 @@ class FirebaseStore:
         bucket_candidates = []
         if self.storage_bucket_name:
             bucket_candidates.append(self.storage_bucket_name)
-        elif project_id:
+        elif os.environ.get("SASS_ENABLE_STORAGE") == "1" and project_id:
             bucket_candidates.extend([f"{project_id}.firebasestorage.app", f"{project_id}.appspot.com"])
 
         if not firebase_admin._apps:
@@ -775,32 +781,48 @@ class FirebaseStore:
                 d["id"] = snap.id
         return d
 
-    def _query_one(self, collection_name, field, value):
-        from google.cloud.firestore_v1.base_query import FieldFilter
+    def _invalidate(self, *collection_names):
+        with self._cache_lock:
+            if not collection_names:
+                self._cache.clear()
+            else:
+                for col in collection_names:
+                    self._cache.pop(col, None)
 
-        snaps = list(
-            self.db.collection(collection_name)
-            .where(filter=FieldFilter(field, "==", value))
-            .limit(1)
-            .stream()
-        )
-        return self._doc_to_dict(snaps[0]) if snaps else None
+    def _get_all(self, collection_name):
+        """Return shallow copies of all docs in a collection using a thread-safe TTL cache."""
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._cache.get(collection_name)
+            if entry is not None and (now - entry[0]) < self._cache_ttl:
+                return [dict(d) for d in entry[1]]
+        snaps = self.db.collection(collection_name).stream()
+        docs = [self._doc_to_dict(s) for s in snaps if s.exists]
+        docs = [d for d in docs if d is not None]
+        with self._cache_lock:
+            self._cache[collection_name] = (time.monotonic(), docs)
+        return [dict(d) for d in docs]
+
+    def _get_by_id(self, collection_name, doc_id):
+        target_str = str(doc_id)
+        for d in self._get_all(collection_name):
+            if str(d.get("id")) == target_str:
+                return d
+        return None
+
+    def _query_one(self, collection_name, field, value):
+        for d in self._get_all(collection_name):
+            if d.get(field) == value:
+                return d
+        return None
 
     def _query_all(self, collection_name, field, value):
-        from google.cloud.firestore_v1.base_query import FieldFilter
-
-        snaps = (
-            self.db.collection(collection_name)
-            .where(filter=FieldFilter(field, "==", value))
-            .stream()
-        )
-        return [self._doc_to_dict(s) for s in snaps if s.exists]
+        return [d for d in self._get_all(collection_name) if d.get(field) == value]
 
     # ---- Users / Auth ----
     def get_user(self, role, user_id):
         col = "students" if role == "student" else "faculty"
-        snap = self.db.collection(col).document(str(user_id)).get()
-        d = self._doc_to_dict(snap)
+        d = self._get_by_id(col, user_id)
         if not d:
             return None
         d.pop("password_hash", None)
@@ -828,6 +850,7 @@ class FirebaseStore:
             "created_at": created_at,
         }
         self.db.collection("students").document(str(new_id)).set(doc)
+        self._invalidate("students")
         return new_id
 
     def find_student_by_identifier(self, identifier):
@@ -855,6 +878,7 @@ class FirebaseStore:
             "created_at": created_at,
         }
         self.db.collection("faculty").document(str(new_id)).set(doc)
+        self._invalidate("faculty")
         return new_id
 
     def find_faculty_by_identifier(self, identifier):
@@ -877,9 +901,11 @@ class FirebaseStore:
 
     def update_student_password(self, student_id, password_hash):
         self.db.collection("students").document(str(student_id)).update({"password_hash": password_hash})
+        self._invalidate("students")
 
     def update_faculty_password(self, faculty_id, password_hash):
         self.db.collection("faculty").document(str(faculty_id)).update({"password_hash": password_hash})
+        self._invalidate("faculty")
 
     # ---- Student Assignments ----
     def list_student_assignments_joined(self, student):
@@ -896,14 +922,10 @@ class FirebaseStore:
         subs = self._query_all("submissions", "student_id", student["id"])
         sub_by_assign = {s["assignment_id"]: s for s in subs}
 
-        fac_cache = {}
+        fac_by_id = {f["id"]: f for f in self._get_all("faculty")}
         joined = []
         for a in matching:
-            fid = a["faculty_id"]
-            if fid not in fac_cache:
-                fac_doc = self._doc_to_dict(self.db.collection("faculty").document(str(fid)).get())
-                fac_cache[fid] = fac_doc or {}
-            fac = fac_cache[fid]
+            fac = fac_by_id.get(a["faculty_id"]) or {}
             sub = sub_by_assign.get(a["id"])
             item = dict(a)
             item["faculty_name"] = fac.get("name", "")
@@ -920,12 +942,12 @@ class FirebaseStore:
 
     # ---- Assignments CRUD ----
     def get_assignment(self, assignment_id, faculty_id=None):
-        a = self._doc_to_dict(self.db.collection("assignments").document(str(assignment_id)).get())
+        a = self._get_by_id("assignments", assignment_id)
         if not a:
             return None
         if faculty_id is not None and a.get("faculty_id") != faculty_id:
             return None
-        fac = self._doc_to_dict(self.db.collection("faculty").document(str(a["faculty_id"])).get()) or {}
+        fac = self._get_by_id("faculty", a["faculty_id"]) or {}
         a["faculty_name"] = fac.get("name", "")
         return a
 
@@ -947,14 +969,14 @@ class FirebaseStore:
             "created_at": created_at,
         }
         self.db.collection("assignments").document(str(new_id)).set(doc)
+        self._invalidate("assignments")
         return new_id
 
     def update_assignment(self, assignment_id, faculty_id, parsed):
-        ref = self.db.collection("assignments").document(str(assignment_id))
-        snap = ref.get()
-        if not snap.exists or (snap.to_dict() or {}).get("faculty_id") != faculty_id:
+        existing = self._get_by_id("assignments", assignment_id)
+        if not existing or existing.get("faculty_id") != faculty_id:
             return False
-        ref.update(
+        self.db.collection("assignments").document(str(assignment_id)).update(
             {
                 "title": parsed["title"],
                 "subject_name": parsed["subject_name"],
@@ -968,15 +990,12 @@ class FirebaseStore:
                 "max_marks": int(parsed["max_marks"]),
             }
         )
+        self._invalidate("assignments")
         return True
 
     def delete_assignment(self, assignment_id, faculty_id):
-        ref = self.db.collection("assignments").document(str(assignment_id))
-        snap = ref.get()
-        if not snap.exists:
-            return None
-        a = self._doc_to_dict(snap)
-        if a.get("faculty_id") != faculty_id:
+        a = self._get_by_id("assignments", assignment_id)
+        if not a or a.get("faculty_id") != faculty_id:
             return None
 
         subs = self._query_all("submissions", "assignment_id", assignment_id)
@@ -986,7 +1005,8 @@ class FirebaseStore:
             self.db.collection("similarity_reports").document(str(sr["id"])).delete()
         for s in subs:
             self.db.collection("submissions").document(str(s["id"])).delete()
-        ref.delete()
+        self.db.collection("assignments").document(str(assignment_id)).delete()
+        self._invalidate("assignments", "submissions", "similarity_reports")
         return a.get("question_file"), pdf_files
 
     # ---- Submissions ----
@@ -1003,10 +1023,10 @@ class FirebaseStore:
         return None
 
     def get_submission_with_assignment(self, submission_id):
-        sub = self._doc_to_dict(self.db.collection("submissions").document(str(submission_id)).get())
+        sub = self._get_by_id("submissions", submission_id)
         if not sub:
             return None
-        a = self._doc_to_dict(self.db.collection("assignments").document(str(sub["assignment_id"])).get())
+        a = self._get_by_id("assignments", sub["assignment_id"])
         if not a:
             return None
         sub["faculty_id"] = a.get("faculty_id")
@@ -1014,27 +1034,22 @@ class FirebaseStore:
         return sub
 
     def list_other_submissions(self, exclude_student_id):
-        snaps = self.db.collection("submissions").stream()
-        out = []
-        for snap in snaps:
-            if not snap.exists:
-                continue
-            d = self._doc_to_dict(snap)
-            if d.get("student_id") != exclude_student_id:
-                out.append(
-                    {
-                        "id": d["id"],
-                        "pdf_file": d.get("pdf_file"),
-                        "doc_hash": d.get("doc_hash"),
-                        "page_fingerprints": d.get("page_fingerprints"),
-                    }
-                )
-        return out
+        return [
+            {
+                "id": d["id"],
+                "pdf_file": d.get("pdf_file"),
+                "doc_hash": d.get("doc_hash"),
+                "page_fingerprints": d.get("page_fingerprints"),
+            }
+            for d in self._get_all("submissions")
+            if d.get("student_id") != exclude_student_id
+        ]
 
     def update_submission_fingerprints(self, submission_id, page_fingerprints_json):
         self.db.collection("submissions").document(str(submission_id)).update(
             {"page_fingerprints": page_fingerprints_json}
         )
+        self._invalidate("submissions")
 
     def upsert_submission_on_upload(
         self,
@@ -1066,6 +1081,7 @@ class FirebaseStore:
                     "page_fingerprints": page_fps_json,
                 }
             )
+            self._invalidate("submissions", "similarity_reports")
             return existing_submission_id
 
         new_id = self._next_id("submissions")
@@ -1084,6 +1100,7 @@ class FirebaseStore:
             "page_fingerprints": page_fps_json,
         }
         self.db.collection("submissions").document(str(new_id)).set(doc)
+        self._invalidate("submissions")
         return new_id
 
     def evaluate_submission(self, submission_id, status, marks=None, remarks="", update_marks=False):
@@ -1091,9 +1108,11 @@ class FirebaseStore:
         if update_marks:
             updates["marks"] = marks
         self.db.collection("submissions").document(str(submission_id)).update(updates)
+        self._invalidate("submissions")
 
     def update_submission_remarks(self, submission_id, remarks):
         self.db.collection("submissions").document(str(submission_id)).update({"remarks": remarks})
+        self._invalidate("submissions")
 
     # ---- Faculty Dashboard & Details ----
     def list_students_by_department(self, department):
@@ -1113,7 +1132,7 @@ class FirebaseStore:
 
     def list_assignments_for_faculty(self, faculty_id):
         rows = self._query_all("assignments", "faculty_id", faculty_id)
-        fac = self._doc_to_dict(self.db.collection("faculty").document(str(faculty_id)).get()) or {}
+        fac = self._get_by_id("faculty", faculty_id) or {}
         fac_name = fac.get("name", "")
         for r in rows:
             r["faculty_name"] = fac_name
@@ -1199,19 +1218,14 @@ class FirebaseStore:
         if not srs:
             return []
         subs = {s["id"]: s for s in self._query_all("submissions", "assignment_id", assignment_id)}
-        stu_cache = {}
-
-        def _get_student(stu_id):
-            if stu_id not in stu_cache:
-                stu_cache[stu_id] = self._doc_to_dict(self.db.collection("students").document(str(stu_id)).get()) or {}
-            return stu_cache[stu_id]
+        stu_by_id = {st["id"]: st for st in self._get_all("students")}
 
         joined = []
         for sr in srs:
             sa = subs.get(sr.get("submission_a_id")) or {}
             sb = subs.get(sr.get("submission_b_id")) or {}
-            sta = _get_student(sa.get("student_id")) if sa.get("student_id") else {}
-            stb = _get_student(sb.get("student_id")) if sb.get("student_id") else {}
+            sta = stu_by_id.get(sa.get("student_id")) or {}
+            stb = stu_by_id.get(sb.get("student_id")) or {}
             d = dict(sr)
             d["student_a_id"] = sa.get("student_id")
             d["student_a_name"] = sta.get("name", "")
@@ -1227,9 +1241,10 @@ class FirebaseStore:
     def list_submissions_for_analysis(self, assignment_id):
         subs = self._query_all("submissions", "assignment_id", assignment_id)
         subs.sort(key=lambda x: x.get("id", 0))
+        stu_by_id = {st["id"]: st for st in self._get_all("students")}
         out = []
         for s in subs:
-            st = self._doc_to_dict(self.db.collection("students").document(str(s["student_id"])).get()) or {}
+            st = stu_by_id.get(s["student_id"]) or {}
             out.append(
                 {
                     "id": s["id"],
@@ -1245,6 +1260,7 @@ class FirebaseStore:
         self.db.collection("submissions").document(str(submission_id)).update(
             {"handwriting_features": hw_features_json}
         )
+        self._invalidate("submissions")
 
     def replace_similarity_reports(self, assignment_id, reports):
         for sr in self._query_all("similarity_reports", "assignment_id", assignment_id):
@@ -1264,17 +1280,19 @@ class FirebaseStore:
                 "analyzed_at": r["analyzed_at"],
             }
             self.db.collection("similarity_reports").document(str(new_id)).set(doc)
+        self._invalidate("similarity_reports")
 
     def review_similarity_report(self, report_id, faculty_id, reviewed, review_note):
-        ref = self.db.collection("similarity_reports").document(str(report_id))
-        snap = ref.get()
-        if not snap.exists:
+        sr = self._get_by_id("similarity_reports", report_id)
+        if not sr:
             return False
-        sr = self._doc_to_dict(snap)
-        a = self._doc_to_dict(self.db.collection("assignments").document(str(sr["assignment_id"])).get())
+        a = self._get_by_id("assignments", sr["assignment_id"])
         if not a or a.get("faculty_id") != faculty_id:
             return False
-        ref.update({"reviewed": reviewed, "review_note": review_note})
+        self.db.collection("similarity_reports").document(str(report_id)).update(
+            {"reviewed": reviewed, "review_note": review_note}
+        )
+        self._invalidate("similarity_reports")
         return True
 
 

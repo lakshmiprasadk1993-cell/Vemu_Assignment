@@ -35,6 +35,7 @@ SASS.setToken = function (token) {
   try {
     if (token) localStorage.setItem("sass_auth_token", token);
     else localStorage.removeItem("sass_auth_token");
+    sessionStorage.removeItem("sass_nav_user");
   } catch {}
 };
 
@@ -98,21 +99,40 @@ SASS.logout = async function (event) {
   window.location.href = "/";
 };
 
+SASS._renderNavbar = function (nav, u) {
+  if (!nav) return;
+  if (u && u.role === "student") {
+    nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/student/dashboard">Student Dashboard</a><a href="/logout" onclick="SASS.logout(event)">Logout (${SASS.escapeHtml(u.roll_number)})</a>`;
+  } else if (u && u.role === "faculty") {
+    nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/faculty/dashboard">Faculty Dashboard</a><a href="/logout" onclick="SASS.logout(event)">Logout (${SASS.escapeHtml(u.faculty_code)})</a>`;
+  } else {
+    nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/student/login">Student Portal</a><a href="/faculty/login">Faculty Portal</a>`;
+  }
+};
+
 SASS.syncNavbar = async function () {
   const nav = document.getElementById("main-nav-links");
   if (!nav) return;
+  const tok = SASS.getToken();
+  // Skip unnecessary /api/me call on public auth/home pages when no token is stored
+  const path = window.location.pathname || "/";
+  const isDashboard = path.includes("dashboard");
+  if (!tok && !isDashboard) {
+    try { sessionStorage.removeItem("sass_nav_user"); } catch {}
+    return;
+  }
+  try {
+    const cached = sessionStorage.getItem("sass_nav_user");
+    if (cached) SASS._renderNavbar(nav, JSON.parse(cached));
+  } catch {}
   try {
     const me = await SASS.api("/api/me");
-    if (me && me.authenticated && me.user) {
-      const u = me.user;
-      if (u.role === "student") {
-        nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/student/dashboard">Student Dashboard</a><a href="/logout" onclick="SASS.logout(event)">Logout (${SASS.escapeHtml(u.roll_number)})</a>`;
-      } else {
-        nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/faculty/dashboard">Faculty Dashboard</a><a href="/logout" onclick="SASS.logout(event)">Logout (${SASS.escapeHtml(u.faculty_code)})</a>`;
-      }
-    } else {
-      nav.innerHTML = `<a href="/">Home</a><a href="/mobile">Mobile App</a><a href="/student/login">Student Portal</a><a href="/faculty/login">Faculty Portal</a>`;
-    }
+    const u = me && me.authenticated ? me.user : null;
+    SASS._renderNavbar(nav, u);
+    try {
+      if (u) sessionStorage.setItem("sass_nav_user", JSON.stringify(u));
+      else sessionStorage.removeItem("sass_nav_user");
+    } catch {}
   } catch {}
 };
 

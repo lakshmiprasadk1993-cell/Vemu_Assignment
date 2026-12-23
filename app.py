@@ -1,6 +1,7 @@
 """Smart Assignment Submission System - Flask Backend & Offline Web/Mobile Server."""
 
 import base64
+import gzip
 import json
 import os
 import socket
@@ -25,24 +26,9 @@ from werkzeug.utils import secure_filename
 
 from database import ACADEMIC_CATALOG, SECTIONS
 from store import QUESTIONS_DIR, SUBMISSIONS_DIR, store
-from handwriting import (
-    SIMILARITY_FLAG_THRESHOLD,
-    compare_handwriting,
-    extract_handwriting_features,
-)
-from pdf_utils import (
-    are_documents_duplicate,
-    compute_pdf_page_fingerprints,
-    compute_raw_upload_hash,
-    images_to_submission_pdf,
-    validate_and_count_pdf,
-)
-from report_utils import (
-    build_assignment_excel,
-    build_assignment_pdf,
-    build_overview_excel,
-    build_overview_pdf,
-)
+
+# Keep default threshold here so normal web/API requests do not eagerly load OpenCV/PyMuPDF/ReportLab
+SIMILARITY_FLAG_THRESHOLD = 75.0
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -146,7 +132,7 @@ def get_local_lan_ips():
 
 @app.after_request
 def add_cors_and_pwa_headers(response):
-    """Allow local Capacitor / mobile WebView origins and service worker scope."""
+    """Allow cross-origin clients, cache static assets, set SW header, and gzip text/JSON payloads."""
     origin = request.headers.get("Origin")
     if origin:
         response.headers["Access-Control-Allow-Origin"] = origin
@@ -156,6 +142,27 @@ def add_cors_and_pwa_headers(response):
     if request.path == "/sw.js":
         response.headers["Service-Worker-Allowed"] = "/"
         response.headers["Cache-Control"] = "no-cache"
+    elif request.path.startswith("/static/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=86400"
+
+    # Compress HTML/CSS/JS/JSON >= 1 KB when client supports gzip
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and "Content-Encoding" not in response.headers
+        and "gzip" in request.headers.get("Accept-Encoding", "").lower()
+    ):
+        ctype = response.content_type or ""
+        if any(t in ctype for t in ("text/", "application/json", "application/javascript")):
+            raw = response.get_data()
+            if len(raw) >= 1024:
+                compressed = gzip.compress(raw, compresslevel=5)
+                response.set_data(compressed)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(compressed))
+                vary = response.headers.get("Vary", "")
+                if "Accept-Encoding" not in vary:
+                    response.headers["Vary"] = f"{vary}, Accept-Encoding".strip(", ")
     return response
 
 
@@ -710,6 +717,14 @@ def api_student_submit_assignment(assignment_id):
         "submitted_at": format_readable_dt(submitted_ts),
     }
 
+    from pdf_utils import (
+        are_documents_duplicate,
+        compute_pdf_page_fingerprints,
+        compute_raw_upload_hash,
+        images_to_submission_pdf,
+        validate_and_count_pdf,
+    )
+
     raw_list = []
     try:
         if request.is_json:
@@ -792,6 +807,7 @@ def api_student_submit_assignment(assignment_id):
 
     # Extract handwriting feature signature immediately for fast similarity checks
     try:
+        from handwriting import extract_handwriting_features
         hw_features = extract_handwriting_features(output_path)
     except Exception:
         hw_features = {"valid": False}
@@ -1108,6 +1124,7 @@ def api_faculty_assignment_details(assignment_id):
 @app.route("/api/faculty/reports/overview", methods=["GET"])
 @login_required("faculty")
 def api_faculty_overview_report():
+    from report_utils import build_overview_excel, build_overview_pdf
     fmt = request.args.get("format", "pdf").lower()
     data = _fetch_faculty_dashboard_data(get_current_user())
     if fmt == "excel":
@@ -1130,6 +1147,7 @@ def api_faculty_overview_report():
 @app.route("/api/faculty/assignments/<int:assignment_id>/report", methods=["GET"])
 @login_required("faculty")
 def api_faculty_assignment_report(assignment_id):
+    from report_utils import build_assignment_excel, build_assignment_pdf
     fmt = request.args.get("format", "pdf").lower()
     scope = request.args.get("scope", "all").lower()
     details = _fetch_assignment_details(assignment_id, faculty_id=get_current_user()["id"])
@@ -1239,6 +1257,7 @@ def api_faculty_evaluate_submission(submission_id):
 @app.route("/api/faculty/assignments/<int:assignment_id>/analyze-handwriting", methods=["POST"])
 @login_required("faculty")
 def api_faculty_analyze_handwriting(assignment_id):
+    from handwriting import compare_handwriting, extract_handwriting_features
     payload = request.get_json(silent=True) or {}
     threshold = float(payload.get("threshold", SIMILARITY_FLAG_THRESHOLD))
 
